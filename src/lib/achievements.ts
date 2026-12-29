@@ -1,4 +1,4 @@
-import { supabase } from './supabase';
+import { isSupabaseConfigured, supabase } from './supabase';
 import { useRootStore } from '../data/store';
 import { EngagementEngine } from './notifications';
 
@@ -57,6 +57,17 @@ export const ACHIEVEMENTS: Record<string, AchievementDef> = {
   WINTER_ARC_COMPLETE: { code: 'WINTER_ARC_COMPLETE', name: 'WINTER ARC COMPLETE', description: 'Complete the 100-day Winter Arc.', category: 'Challenges', rarity: 'LEGENDARY' },
 };
 
+const getLocalAchievementsKey = (profileId: string) => `winter_arc_achievements_${profileId}`;
+
+export const getLocalUnlockedAchievements = (profileId: string): string[] => {
+  try {
+    const raw = localStorage.getItem(getLocalAchievementsKey(profileId));
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+};
+
 /**
  * Attempts to safely unlock an achievement for a user.
  * Relies on the database UNIQUE constraint for idempotency.
@@ -68,18 +79,30 @@ export const unlockAchievement = async (profileId: string, code: keyof typeof AC
   if (!def) return { success: false, reason: 'invalid_code' };
 
   try {
-    const { error } = await supabase.from('user_achievements').insert({
-      profile_id: profileId,
-      achievement_code: code,
-    });
-
-    if (error) {
-      if (error.code === '23505') {
-        // Unique constraint violation - already unlocked
+    if (!isSupabaseConfigured) {
+      const existing = getLocalUnlockedAchievements(profileId);
+      if (existing.includes(code)) {
         return { success: false, reason: 'already_unlocked' };
       }
-      console.error('Achievement insert error:', error);
-      return { success: false, reason: 'db_error' };
+      try {
+        localStorage.setItem(getLocalAchievementsKey(profileId), JSON.stringify([...existing, code]));
+      } catch {
+        // Ignore storage quota errors
+      }
+    } else {
+      const { error } = await supabase.from('user_achievements').insert({
+        profile_id: profileId,
+        achievement_code: code,
+      });
+
+      if (error) {
+        if (error.code === '23505') {
+          // Unique constraint violation - already unlocked
+          return { success: false, reason: 'already_unlocked' };
+        }
+        console.error('Achievement insert error:', error);
+        return { success: false, reason: 'db_error' };
+      }
     }
 
     // Emit event for UI

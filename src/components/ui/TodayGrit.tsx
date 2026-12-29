@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { supabase } from '../../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 import { useAuthStore } from '../../lib/auth';
 import { getTodayStr } from '../../lib/dateUtils';
 import { DAILY_GRIT_CAP } from '../../lib/grit';
@@ -10,7 +10,7 @@ export const TodayGrit = () => {
   const [events, setEvents] = useState<{ id: string; event_type: string; points: number }[]>([]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || !isSupabaseConfigured) return;
     const today = getTodayStr();
     
     const fetchTodayGrit = async () => {
@@ -50,7 +50,7 @@ export const TodayGrit = () => {
     };
   }, [user]);
 
-  if (!user) return null;
+  if (!user || !isSupabaseConfigured) return null;
 
   return (
     <div className="bg-surface border border-border p-5 rounded-xl mb-6">

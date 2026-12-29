@@ -1,4 +1,4 @@
-const CACHE_NAME = 'winter-arc-v2';
+const CACHE_NAME = 'winter-arc-v3';
 const ASSETS = [
   '/',
   '/index.html',

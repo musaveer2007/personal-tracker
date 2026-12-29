@@ -1,4 +1,4 @@
-import { supabase } from './supabase';
+import { isSupabaseConfigured, supabase } from './supabase';
 
 export type FeatureCode =
   | 'AI_DAILY_BRIEFING'
@@ -109,36 +109,39 @@ export const EntitlementService = {
         this.setPlanLocally(userId, storedPlan);
       }
 
-      // 1. Get active subscription from Supabase if reachable
-      const { data: subData, error: subError } = await supabase
-        .from('subscriptions')
-        .select(`
-          status, current_period_end, trial_end, cancel_at_period_end,
-          plans ( code )
-        `)
-        .eq('owner_id', userId)
-        .in('status', ['ACTIVE', 'TRIALING', 'PAST_DUE'])
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .single();
-
+      // 1. Get active subscription from Supabase if configured
       let planCode: PlanCode = storedPlan || 'FREE';
       let isActive = true;
 
-      if (!subError && subData) {
-        const plansObj = subData.plans as any;
-        planCode = plansObj?.code as PlanCode || planCode;
-        isActive = ['ACTIVE', 'TRIALING'].includes(subData.status);
-        
-        cachedSubscriptions[userId] = {
-          isActive,
-          planCode,
-          status: subData.status,
-          currentPeriodEnd: subData.current_period_end,
-          trialEnd: subData.trial_end,
-          cancelAtPeriodEnd: subData.cancel_at_period_end
-        };
-      } else if (!cachedSubscriptions[userId]) {
+      if (isSupabaseConfigured) {
+        const { data: subData, error: subError } = await supabase
+          .from('subscriptions')
+          .select(`
+            status, current_period_end, trial_end, cancel_at_period_end,
+            plans ( code )
+          `)
+          .eq('owner_id', userId)
+          .in('status', ['ACTIVE', 'TRIALING', 'PAST_DUE'])
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .single();
+
+        if (!subError && subData) {
+          const plansObj = subData.plans as any;
+          planCode = plansObj?.code as PlanCode || planCode;
+          isActive = ['ACTIVE', 'TRIALING'].includes(subData.status);
+          
+          cachedSubscriptions[userId] = {
+            isActive,
+            planCode,
+            status: subData.status,
+            currentPeriodEnd: subData.current_period_end,
+            trialEnd: subData.trial_end,
+            cancelAtPeriodEnd: subData.cancel_at_period_end
+          };
+        }
+      }
+      if (!cachedSubscriptions[userId]) {
         cachedSubscriptions[userId] = {
           isActive: true,
           planCode,
@@ -230,24 +233,26 @@ export const EntitlementService = {
       return { allowed: false, remaining: 0 };
     }
 
-    // Try atomic increment in DB if possible
-    try {
-       const today = new Date().toISOString().split('T')[0];
-       const usageKey = featureCode.includes('PER_DAY') ? `${featureCode}_${today}` : featureCode;
-       
-       const { data, error } = await supabase.rpc('increment_entitlement_usage', {
-         p_profile_id: id,
-         p_entitlement_code: usageKey,
-         p_increment_by: 1,
-         p_quota: limit
-       });
+    // Try atomic increment in DB if configured
+    if (isSupabaseConfigured) {
+      try {
+         const today = new Date().toISOString().split('T')[0];
+         const usageKey = featureCode.includes('PER_DAY') ? `${featureCode}_${today}` : featureCode;
+         
+         const { data, error } = await supabase.rpc('increment_entitlement_usage', {
+           p_profile_id: id,
+           p_entitlement_code: usageKey,
+           p_increment_by: 1,
+           p_quota: limit
+         });
 
-       if (!error && data?.success) {
-         localUsageCounters[id][featureCode] = data.new_count;
-         return { allowed: true, remaining: limit - data.new_count };
-       }
-    } catch {
-       // Fall through to local increment
+         if (!error && data?.success) {
+           localUsageCounters[id][featureCode] = data.new_count;
+           return { allowed: true, remaining: limit - data.new_count };
+         }
+      } catch {
+         // Fall through to local increment
+      }
     }
 
     // Local Increment

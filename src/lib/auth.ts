@@ -3,7 +3,7 @@
  * This prepares the application for real authentication (Upgrade 02).
  */
 import { create } from 'zustand';
-import { supabase } from './supabase';
+import { isSupabaseConfigured, supabase } from './supabase';
 import type { Session } from '@supabase/supabase-js';
 
 export interface UserIdentity {
@@ -26,9 +26,14 @@ export const useAuthStore = create<AuthState>((set) => ({
   user: null, 
   session: null,
   isAuthenticated: false,
-  isLoading: true, // Start loading
+  isLoading: isSupabaseConfigured,
 
   initializeAuth: async () => {
+    if (!isSupabaseConfigured) {
+      set({ user: null, session: null, isAuthenticated: false, isLoading: false });
+      return;
+    }
+
     try {
       const { data: { session } } = await supabase.auth.getSession();
       set({ 
@@ -54,7 +59,9 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   signOut: async () => {
-    await supabase.auth.signOut();
+    if (isSupabaseConfigured) {
+      await supabase.auth.signOut();
+    }
     set({ user: null, session: null, isAuthenticated: false });
   },
 }));

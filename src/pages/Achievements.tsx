@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useAuthStore } from '../lib/auth';
-import { supabase } from '../lib/supabase';
-import { ACHIEVEMENTS } from '../lib/achievements';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { ACHIEVEMENTS, getLocalUnlockedAchievements } from '../lib/achievements';
 import type { Category } from '../lib/achievements';
 import { Trophy, CheckCircle, Lock, Award } from 'lucide-react';
 import { cn } from '../lib/utils';
@@ -25,18 +25,22 @@ export const Achievements = () => {
     const fetchAchievements = async () => {
       const unlocked = new Set<string>();
 
-      // 1. Try Supabase
-      try {
-        const { data } = await supabase
-          .from('user_achievements')
-          .select('achievement_code')
-          .eq('profile_id', targetId);
-        
-        if (data && data.length > 0) {
-          data.forEach(d => unlocked.add(d.achievement_code));
+      // 1. Try Supabase when configured
+      if (isSupabaseConfigured) {
+        try {
+          const { data } = await supabase
+            .from('user_achievements')
+            .select('achievement_code')
+            .eq('profile_id', targetId);
+          
+          if (data && data.length > 0) {
+            data.forEach(d => unlocked.add(d.achievement_code));
+          }
+        } catch {
+          // Fall through
         }
-      } catch {
-        // Fall through
+      } else {
+        getLocalUnlockedAchievements(targetId).forEach(code => unlocked.add(code));
       }
 
       // 2. Local state evaluation

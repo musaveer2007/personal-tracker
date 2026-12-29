@@ -2,7 +2,7 @@ import { calculateStreak } from './dateUtils';
 import { useRootStore } from '../data/store';
 import { unlockAchievement } from './achievements';
 import { awardGrit } from './grit';
-import { supabase } from './supabase';
+import { isSupabaseConfigured, supabase } from './supabase';
 
 /**
  * Validates the current streak and handles milestones
@@ -16,7 +16,7 @@ export const processStreakMilestones = async (profileId: string, localDate: stri
   const currentStreak = calculateStreak(profile.tasks, profile.taskCompletions);
   
   // Persist to streak history in background
-  if (profileId !== 'demo') {
+  if (isSupabaseConfigured && profileId !== 'demo') {
     supabase.from('streak_history').upsert({
       profile_id: profileId,
       current_streak: currentStreak,

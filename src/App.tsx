@@ -17,6 +17,7 @@ import { Settings } from './pages/Settings';
 import { AuthPage } from './pages/AuthPage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { useAuthStore } from './lib/auth';
+import { isSupabaseConfigured } from './lib/supabase';
 import { initializeProfileSync, useRootStore } from './data/store';
 import { Loader2 } from 'lucide-react';
 
@@ -31,6 +32,13 @@ function ProtectedRoute({ children, allowUnonboarded = false }: { children: Reac
   // Check if we are trying to access Musaveer's local profile
   const match = location.pathname.match(/^\/profile\/([^/]+)/);
   const isDemoProfile = match && match[1] === 'musaveer';
+
+  if (!isSupabaseConfigured) {
+    if (match && match[1] !== 'musaveer') {
+      return <Navigate to={location.pathname.replace(`/profile/${match[1]}`, '/profile/musaveer')} replace />;
+    }
+    return <>{children}</>;
+  }
 
   if (isLoading) {
     return (
@@ -68,6 +76,12 @@ function AppShellWrapper() {
   const location = useLocation();
   
   useEffect(() => {
+    if (!isSupabaseConfigured) {
+      if (useRootStore.getState().currentProfileId !== 'musaveer') {
+        useRootStore.getState().switchProfile('musaveer');
+      }
+      return;
+    }
     if (user?.id) {
       const match = location.pathname.match(/^\/profile\/([^/]+)/);
       if (match && match[1] !== user.id && match[1] !== 'demo') {
@@ -114,14 +128,16 @@ const router = createBrowserRouter([
   },
   {
     path: "/auth",
-    element: <AuthPage />,
+    element: isSupabaseConfigured ? <AuthPage /> : <Navigate to="/" replace />,
   },
   {
     path: "/onboarding",
-    element: (
+    element: isSupabaseConfigured ? (
       <ProtectedRoute allowUnonboarded={true}>
         <OnboardingPage />
       </ProtectedRoute>
+    ) : (
+      <Navigate to="/" replace />
     ),
   },
   {
@@ -132,14 +148,7 @@ const router = createBrowserRouter([
       </ProtectedRoute>
     ),
   },
-  {
-    path: "/settings",
-    element: (
-      <ProtectedRoute>
-        <Settings />
-      </ProtectedRoute>
-    ),
-  },
+  { path: "/settings", element: <DirectRouteRedirect /> },
   // Top-level direct shortcuts / link compatibility
   { path: "/today", element: <DirectRouteRedirect /> },
   { path: "/command-center", element: <DirectRouteRedirect /> },

@@ -1,4 +1,4 @@
-import { supabase } from './supabase';
+import { isSupabaseConfigured, supabase } from './supabase';
 import { useRootStore } from '../data/store';
 
 export const GRIT_REWARDS = {
@@ -30,6 +30,62 @@ export interface AwardGritParams {
 }
 
 export const DAILY_GRIT_CAP = 500;
+const LOCAL_GRIT_EVENTS_KEY = 'winter_arc_local_grit_events';
+
+interface LocalGritEventRecord {
+  key: string;
+  profileId: string;
+  localDate: string;
+  points: number;
+}
+
+function awardGritLocally(params: AwardGritParams, points: number): { success: boolean; pointsAwarded: number; reason?: string } {
+  const idempotencyKey = `${params.profileId}:${params.eventType}:${params.sourceType}:${params.sourceId}`;
+  let storedEvents: LocalGritEventRecord[] = [];
+  try {
+    const raw = localStorage.getItem(LOCAL_GRIT_EVENTS_KEY);
+    storedEvents = raw ? JSON.parse(raw) : [];
+  } catch {
+    storedEvents = [];
+  }
+
+  if (storedEvents.some((e) => e.key === idempotencyKey)) {
+    return { success: false, pointsAwarded: 0, reason: 'Idempotency key already exists' };
+  }
+
+  const todayTotal = storedEvents
+    .filter((e) => e.profileId === params.profileId && e.localDate === params.localDate)
+    .reduce((sum, e) => sum + e.points, 0);
+
+  if (todayTotal >= DAILY_GRIT_CAP) {
+    return { success: false, pointsAwarded: 0, reason: 'Daily cap reached' };
+  }
+
+  const awardedPoints = Math.min(points, DAILY_GRIT_CAP - todayTotal);
+  storedEvents.push({
+    key: idempotencyKey,
+    profileId: params.profileId,
+    localDate: params.localDate,
+    points: awardedPoints,
+  });
+
+  try {
+    localStorage.setItem(LOCAL_GRIT_EVENTS_KEY, JSON.stringify(storedEvents.slice(-500)));
+  } catch {
+    // Ignore storage quota errors
+  }
+
+  const root = useRootStore.getState();
+  const currentBalance = root.gritBalances[params.profileId] || { totalXP: 0, currentLevel: 1 };
+  const newTotalXP = currentBalance.totalXP + awardedPoints;
+  const newLevel = calculateLevel(newTotalXP);
+  if (newLevel > currentBalance.currentLevel) {
+    window.dispatchEvent(new CustomEvent('level-up', { detail: { oldLevel: currentBalance.currentLevel, newLevel } }));
+  }
+  root.updateGritBalanceLocally(params.profileId, awardedPoints, newLevel);
+
+  return { success: true, pointsAwarded: awardedPoints };
+}
 
 export function calculateLevel(totalXP: number): number {
   if (totalXP < 500) return 1;
@@ -96,6 +152,10 @@ export async function awardGrit(params: AwardGritParams): Promise<{ success: boo
     // Determine exact points
     const points = GRIT_REWARDS[params.eventType];
     if (!points) return { success: false, pointsAwarded: 0, reason: 'Invalid event type' };
+
+    if (!isSupabaseConfigured) {
+      return awardGritLocally(params, points);
+    }
 
     // Ideally, this should call a secure Supabase RPC to handle transactions and idempotency.
     // For now, we interact with the grit_events table.

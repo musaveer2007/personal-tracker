@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { supabase } from '../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { events } from '../lib/events';
 import type { AppState, RootState, ProfileData } from './types';
 import { defaultSettings, defaultTasks, getDefaultStartDate } from './seed';
@@ -266,6 +266,12 @@ export const useRootStore = create<RootState>()(
         const id = state.currentProfileId || 'musaveer';
         const nextGritBalances = { ...state.gritBalances };
         delete nextGritBalances[id];
+        try {
+          localStorage.removeItem('winter_arc_local_grit_events');
+          localStorage.removeItem(`winter_arc_achievements_${id}`);
+        } catch {
+          // Ignore storage errors
+        }
         return {
           ...updateProfile(state, (p) => ({
             settings: {
@@ -415,6 +421,7 @@ let isSyncingFromServer = false;
 let currentSubscription: any = null;
 
 export const initializeProfileSync = (userId: string) => {
+  if (!isSupabaseConfigured) return;
   if (currentSubscription) {
     supabase.removeChannel(currentSubscription);
   }
@@ -510,7 +517,7 @@ export const initializeProfileSync = (userId: string) => {
 
 // 3. Push Local Changes
 useRootStore.subscribe((state, prevState) => {
-  if (isSyncingFromServer) return;
+  if (!isSupabaseConfigured || isSyncingFromServer) return;
   const id = state.currentProfileId;
   if (!id) return;
 

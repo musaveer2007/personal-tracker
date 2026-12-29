@@ -1,6 +1,6 @@
 import { useRootStore } from '../../data/store';
 import { calculateStreak } from '../dateUtils';
-import { supabase } from '../supabase';
+import { isSupabaseConfigured, supabase } from '../supabase';
 
 export type AIContextCategory = 'TRAINING' | 'NUTRITION' | 'RECOVERY' | 'PROGRESS' | 'GAMIFICATION' | 'SOCIAL';
 
@@ -82,15 +82,17 @@ export const buildFitnessContext = async (
 
   if (categories.includes('SOCIAL')) {
     let xp = root.gritBalances[profileId]?.totalXP || 0;
-    try {
-      const { data } = await supabase
-        .from('grit_balances')
-        .select('total_xp')
-        .eq('profile_id', profileId)
-        .single();
-      if (data?.total_xp) xp = data.total_xp;
-    } catch {
-      // Use local
+    if (isSupabaseConfigured) {
+      try {
+        const { data } = await supabase
+          .from('grit_balances')
+          .select('total_xp')
+          .eq('profile_id', profileId)
+          .single();
+        if (data?.total_xp) xp = data.total_xp;
+      } catch {
+        // Use local
+      }
     }
     context.social = {
       currentGritBalance: xp
