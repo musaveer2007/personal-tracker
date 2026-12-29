@@ -3,7 +3,8 @@ import { persist } from 'zustand/middleware';
 import { supabase } from '../lib/supabase';
 import { events } from '../lib/events';
 import type { AppState, RootState, ProfileData } from './types';
-import { defaultSettings, defaultTasks, dhavaneshSettings, dhavaneshTasks, sumithSettings, sumithTasks } from './seed';
+import { defaultSettings, defaultTasks, getDefaultStartDate } from './seed';
+import { DEFAULT_PROFILE_AVATAR } from '../lib/thumbnails';
 const initialProfileData = (settings: any, tasks: any): ProfileData => ({
   settings,
   tasks,
@@ -15,12 +16,28 @@ const initialProfileData = (settings: any, tasks: any): ProfileData => ({
   sleep: {},
   journal: {},
   manualDayCompletions: {},
+  isOnboarded: true,
+  username: 'musaveer',
+  displayName: 'Musaveer',
+  avatarUrl: DEFAULT_PROFILE_AVATAR,
 });
 
 const updateProfile = (state: RootState, updater: (profile: ProfileData) => Partial<ProfileData>) => {
   const id = state.currentProfileId;
-  if (!id || !state.profiles[id]) return state;
-  const currentProfile = state.profiles[id];
+  if (!id) return state;
+  const currentProfile = state.profiles[id] || {
+    isOnboarded: false,
+    settings: { ...defaultSettings },
+    tasks: [],
+    taskCompletions: [],
+    workouts: [],
+    runs: [],
+    measurements: [],
+    sleep: {},
+    journal: {},
+    manualDayCompletions: {},
+    nutrition: {}
+  };
   const updates = updater(currentProfile);
   return {
     profiles: {
@@ -38,8 +55,6 @@ export const useRootStore = create<RootState>()(
     (set) => ({
       profiles: {
         musaveer: initialProfileData(defaultSettings, defaultTasks),
-        dhavanesh: initialProfileData(dhavaneshSettings, dhavaneshTasks),
-        sumith: initialProfileData(sumithSettings, sumithTasks),
       },
       currentProfileId: 'musaveer',
       gritBalances: {},
@@ -247,87 +262,82 @@ export const useRootStore = create<RootState>()(
         }));
       }),
 
-      resetData: () => set((state) => updateProfile(state, () => ({
-        taskCompletions: [],
-        workouts: [],
-        runs: [],
-        nutrition: {},
-        measurements: [],
-        sleep: {},
-        journal: {},
-        manualDayCompletions: {}
-      })))
+      resetData: () => set((state) => {
+        const id = state.currentProfileId || 'musaveer';
+        const nextGritBalances = { ...state.gritBalances };
+        delete nextGritBalances[id];
+        return {
+          ...updateProfile(state, (p) => ({
+            settings: {
+              ...p.settings,
+              startDate: getDefaultStartDate(),
+              endDate: '',
+            },
+            taskCompletions: [],
+            workouts: [],
+            runs: [],
+            nutrition: {},
+            measurements: [],
+            sleep: {},
+            journal: {},
+            manualDayCompletions: {},
+          })),
+          gritBalances: nextGritBalances,
+        };
+      })
     }),
     {
       name: 'winter-arc-storage',
-      version: 5,
+      version: 6,
       migrate: (persistedState: any, version: number) => {
-        let state = persistedState;
-        
-        if (version < 3 || !state.profiles) {
-          state = {
-            currentProfileId: state.currentProfileId || 'musaveer',
-            profiles: {
-              musaveer: state.profiles?.musaveer || {
-                settings: state.settings || defaultSettings,
-                tasks: state.tasks || defaultTasks,
-                taskCompletions: state.taskCompletions || [],
-                workouts: state.workouts || [],
-                runs: state.runs || [],
-                nutrition: state.nutrition || {},
-                measurements: state.measurements || [],
-                sleep: state.sleep || {},
-                journal: state.journal || {},
-                manualDayCompletions: state.manualDayCompletions || {},
-              },
-              dhavanesh: state.profiles?.dhavanesh || initialProfileData(dhavaneshSettings, dhavaneshTasks),
-              sumith: state.profiles?.sumith || initialProfileData(sumithSettings, sumithTasks),
-            }
-          };
-        }
+        let state = persistedState || {};
 
-        if (version < 4) {
-          // Rename the sleep task
-          ['musaveer', 'dhavanesh', 'sumith'].forEach(profileId => {
-            if (state.profiles?.[profileId]?.tasks) {
-              state.profiles[profileId].tasks = state.profiles[profileId].tasks.map((t: any) => {
-                if (t.name.startsWith('Sleep ')) {
-                  return { ...t, name: 'Sleep by 10 - 10:30 PM' };
-                }
-                return t;
-              });
+        if (version < 6) {
+          const existingMusaveer = state.profiles?.musaveer;
+          const legacyTasks = (existingMusaveer?.tasks || state.tasks || defaultTasks).map((t: any) => {
+            if (typeof t?.name === 'string' && t.name.startsWith('Sleep ')) {
+              return { ...t, name: 'Sleep by 10 - 10:30 PM' };
             }
+            return t;
           });
-        }
-        
-        if (version < 5) {
-          // Mark Sep 1 and Sep 3 as completed for Dhavanesh
-          if (state.profiles?.dhavanesh) {
-            const dhavaneshTasks = state.profiles.dhavanesh.tasks || [];
-            const fixes = [
-              { date: '2026-09-01', dayOfWeek: 2 }, // Tuesday
-              { date: '2026-09-03', dayOfWeek: 4 }  // Thursday
-            ];
-            let completions = [...(state.profiles.dhavanesh.taskCompletions || [])];
-            
-            fixes.forEach(({ date, dayOfWeek }) => {
-              dhavaneshTasks.forEach((t: any) => {
-                let applies = false;
-                if (t.frequency === 'daily') applies = true;
-                if (t.frequency === 'specific_days' && t.daysOfWeek?.includes(dayOfWeek)) applies = true;
-                
-                if (applies) {
-                  const existingIndex = completions.findIndex((c: any) => c.taskId === t.id && c.date === date);
-                  if (existingIndex >= 0) {
-                    completions[existingIndex] = { ...completions[existingIndex], completed: true };
-                  } else {
-                    completions.push({ taskId: t.id, date, completed: true });
-                  }
-                }
-              });
+
+          state = {
+            currentProfileId: 'musaveer',
+            gritBalances: {},
+            profiles: {
+              musaveer: {
+                settings: {
+                  ...(existingMusaveer?.settings || state.settings || defaultSettings),
+                  startDate: getDefaultStartDate(),
+                  endDate: '',
+                },
+                tasks: legacyTasks.length ? legacyTasks : defaultTasks,
+                taskCompletions: [],
+                workouts: [],
+                runs: [],
+                nutrition: {},
+                measurements: [],
+                sleep: {},
+                journal: {},
+                manualDayCompletions: {},
+                isOnboarded: true,
+                username: existingMusaveer?.username || 'musaveer',
+                displayName: existingMusaveer?.displayName || 'Musaveer',
+                avatarUrl: existingMusaveer?.avatarUrl || DEFAULT_PROFILE_AVATAR,
+                fitnessGoal: existingMusaveer?.fitnessGoal,
+                activityLevel: existingMusaveer?.activityLevel,
+                timezone: existingMusaveer?.timezone,
+              },
+            },
+          };
+
+          try {
+            ['dhavanesh', 'sumith', 'musaveer', 'demo'].forEach((id) => {
+              localStorage.removeItem(`winter_arc_joined_${id}`);
+              localStorage.removeItem(`winter_arc_sub_${id}`);
             });
-            
-            state.profiles.dhavanesh.taskCompletions = completions;
+          } catch {
+            // Ignore storage errors
           }
         }
 
@@ -337,18 +347,20 @@ export const useRootStore = create<RootState>()(
   )
 );
 
+const EMPTY_OBJ = {};
+
 export function useAppStore(): AppState;
 export function useAppStore<T>(selector: (state: AppState) => T): T;
 export function useAppStore<T>(selector?: (state: AppState) => T) {
   const root = useRootStore();
   const id = root.currentProfileId || 'musaveer';
-  const profile = root.profiles[id] || root.profiles['musaveer'];
+  const profile = root.profiles[id];
   
   // Initialize default profile if it doesn't exist yet to prevent crashes
   const safeProfile = profile || {
     settings: {
-      startDate: new Date().toISOString(),
-      endDate: new Date(new Date().getTime() + 100 * 24 * 60 * 60 * 1000).toISOString(),
+      startDate: getDefaultStartDate(),
+      endDate: '',
       targetProtein: 0,
       targetCalories: 0,
       targetFat: 0,
@@ -370,6 +382,10 @@ export function useAppStore<T>(selector?: (state: AppState) => T) {
   
   const appState: AppState = {
     ...safeProfile,
+    avatarUrl: safeProfile.avatarUrl || DEFAULT_PROFILE_AVATAR,
+    nutrition: safeProfile.nutrition || EMPTY_OBJ,
+    sleep: safeProfile.sleep || EMPTY_OBJ,
+    journal: safeProfile.journal || EMPTY_OBJ,
     currentProfileId: root.currentProfileId,
     grit: root.gritBalances[id] || { totalXP: 0, currentLevel: 1 },
     updateSettings: root.updateSettings,

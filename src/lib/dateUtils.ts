@@ -25,15 +25,44 @@ export const getEndOfUserDay = (date: Date = new Date()) => {
   return d;
 };
 
-export const getIsoTimestamp = () => new Date().toISOString();
+export const getIsoTimestamp = (d?: number | string | Date) => new Date(d || Date.now()).toISOString();
 
 export const getTodayStr = () => format(new Date(), 'yyyy-MM-dd');
 
+export const getPersonalTrackerStats = (startDateStr: string) => {
+  const start = startOfDay(parseISO(startDateStr));
+  const today = startOfDay(new Date());
+  if (Number.isNaN(start.getTime()) || isBefore(today, start)) {
+    return {
+      currentDay: 1,
+      daysCompleted: 0,
+    };
+  }
+  const daysCompleted = differenceInDays(today, start);
+  return {
+    currentDay: daysCompleted + 1,
+    daysCompleted,
+  };
+};
+
 export const getChallengeStats = (startDateStr: string, endDateStr: string) => {
-  const start = parseISO(startDateStr);
-  const end = parseISO(endDateStr);
+  const start = startOfDay(parseISO(startDateStr));
   const today = startOfDay(new Date());
 
+  if (!endDateStr) {
+    const tracker = getPersonalTrackerStats(startDateStr);
+    return {
+      status: 'active',
+      currentDay: tracker.currentDay,
+      daysCompleted: tracker.daysCompleted,
+      daysRemaining: 0,
+      completionPercentage: 0,
+      daysUntilStart: 0,
+      totalDays: tracker.currentDay,
+    };
+  }
+
+  const end = startOfDay(parseISO(endDateStr));
   const totalDays = differenceInDays(end, start) + 1; // Dynamic based on dates
   
   if (isBefore(today, start)) {
@@ -134,7 +163,7 @@ export const calculateStreak = (tasks: Task[], taskCompletions: TaskCompletion[]
   const today = new Date();
   
   // Check from today backwards
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 3650; i++) {
     const dateToCheck = new Date(today);
     dateToCheck.setDate(today.getDate() - i);
     const dateStr = format(dateToCheck, 'yyyy-MM-dd');

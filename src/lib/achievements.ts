@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { useRootStore } from '../data/store';
+import { EngagementEngine } from './notifications';
 
 export type Rarity = 'COMMON' | 'UNCOMMON' | 'RARE' | 'EPIC' | 'LEGENDARY';
 export type Category = 'Getting Started' | 'Consistency' | 'Strength' | 'Running' | 'Nutrition' | 'Recovery' | 'Discipline' | 'Challenges' | 'Milestones';
@@ -61,7 +62,7 @@ export const ACHIEVEMENTS: Record<string, AchievementDef> = {
  * Relies on the database UNIQUE constraint for idempotency.
  */
 export const unlockAchievement = async (profileId: string, code: keyof typeof ACHIEVEMENTS) => {
-  if (profileId === 'demo' || profileId === 'dhavanesh' || profileId === 'sumith') return { success: false, reason: 'demo' };
+  if (profileId === 'demo') return { success: false, reason: 'demo' };
   
   const def = ACHIEVEMENTS[code];
   if (!def) return { success: false, reason: 'invalid_code' };
@@ -83,6 +84,10 @@ export const unlockAchievement = async (profileId: string, code: keyof typeof AC
 
     // Emit event for UI
     window.dispatchEvent(new CustomEvent('achievement-unlocked', { detail: { achievement: def } }));
+    
+    // Engagement Event: Notification
+    EngagementEngine.triggerAchievement(profileId, def.name).catch(console.error);
+    
     return { success: true, achievement: def };
   } catch (err) {
     return { success: false, reason: 'error' };

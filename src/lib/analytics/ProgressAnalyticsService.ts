@@ -25,24 +25,27 @@ export const ProgressAnalyticsService = {
     const profile = root.profiles[profileId];
     if (!profile) return { workoutAdherence: 0, proteinAdherence: 0, waterAdherence: 0, sleepAdherence: 0 };
     
-    const workouts = profile.workouts;
+    const workouts = profile.workouts || [];
     
     // Workout adherence
     const completedWorkouts = workouts.filter((w: Workout) => w.completed).length;
     const workoutAdherence = Math.min(100, Math.round((completedWorkouts / (30 * (5/7))) * 100)) || 0; // Assuming 5x week target
 
     // Protein adherence
-    const nutrition = Object.values(profile.nutrition);
-    const proteinDays = nutrition.filter((n: Nutrition) => n.protein >= profile.settings.targetProtein).length;
+    const nutrition = Object.values(profile.nutrition || {});
+    const targetProtein = profile.settings?.targetProtein || 150;
+    const proteinDays = nutrition.filter((n: Nutrition) => n.protein >= targetProtein).length;
     const proteinAdherence = Math.min(100, Math.round((proteinDays / 30) * 100)) || 0;
 
     // Water adherence
-    const waterDays = nutrition.filter((n: Nutrition) => n.water >= profile.settings.targetWater).length;
+    const targetWater = profile.settings?.targetWater || 3000;
+    const waterDays = nutrition.filter((n: Nutrition) => n.water >= targetWater).length;
     const waterAdherence = Math.min(100, Math.round((waterDays / 30) * 100)) || 0;
 
     // Sleep adherence
-    const sleep = Object.values(profile.sleep);
-    const sleepDays = sleep.filter((s: SleepEntry) => s.hours >= profile.settings.targetSleepMin).length;
+    const sleep = Object.values(profile.sleep || {});
+    const targetSleep = profile.settings?.targetSleepMin || 7;
+    const sleepDays = sleep.filter((s: SleepEntry) => s.hours >= targetSleep).length;
     const sleepAdherence = Math.min(100, Math.round((sleepDays / 30) * 100)) || 0;
 
     return {
@@ -89,23 +92,24 @@ export const ProgressAnalyticsService = {
     
     const events: TransformationEvent[] = [];
     
-    const streak = calculateStreak(profile.tasks, profile.taskCompletions);
+    const streak = calculateStreak(profile.tasks || [], profile.taskCompletions || {});
     
-    // Fake timeline generator from current data
-    if (profile.measurements.length > 0) {
+    const measurements = profile.measurements || [];
+    if (measurements.length > 0) {
       events.push({
         id: 'start',
-        date: profile.measurements[0].date,
+        date: measurements[0].date,
         title: 'Joined Winter Arc',
-        description: `Started at ${profile.measurements[0].weight}kg`,
+        description: `Started at ${measurements[0].weight}kg`,
         type: 'MILESTONE'
       });
     }
 
-    if (profile.workouts.length > 0) {
+    const workouts = profile.workouts || [];
+    if (workouts.length > 0) {
       events.push({
         id: 'w1',
-        date: profile.workouts[0].date,
+        date: workouts[0].date,
         title: 'First Workout',
         description: 'Began the training journey.',
         type: 'MILESTONE'

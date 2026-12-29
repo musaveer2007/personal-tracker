@@ -12,33 +12,25 @@ import { Water } from './pages/Water';
 import { Body } from './pages/Body';
 import { Recovery } from './pages/Recovery';
 import { Skincare } from './pages/Skincare';
-import { Haircare } from './pages/Haircare';
-import { Progress } from './pages/Progress';
 import { CalendarView } from './pages/CalendarView';
-import { Journal } from './pages/Journal';
-import { Achievements } from './pages/Achievements';
-import { Leaderboards } from './pages/Leaderboards';
-import { Challenges } from './pages/Challenges';
-import { ChallengeDetail } from './pages/ChallengeDetail';
-import { Coach } from './pages/Coach';
-import { TrainerDashboard } from './pages/TrainerDashboard';
-import { PublicProfile } from './pages/PublicProfile';
 import { Settings } from './pages/Settings';
-import { Friends } from './pages/Friends';
 import { AuthPage } from './pages/AuthPage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { useAuthStore } from './lib/auth';
-import { initializeProfileSync, useAppStore } from './data/store';
+import { initializeProfileSync, useRootStore } from './data/store';
 import { Loader2 } from 'lucide-react';
 
 function ProtectedRoute({ children, allowUnonboarded = false }: { children: React.ReactNode, allowUnonboarded?: boolean }) {
   const { isAuthenticated, isLoading, user } = useAuthStore();
   const location = useLocation();
-  const isOnboarded = useAppStore(state => state.isOnboarded);
+  const isOnboarded = useRootStore(state => {
+    const id = state.currentProfileId;
+    return id && state.profiles[id]?.isOnboarded;
+  });
   
-  // Check if we are trying to access a demo profile
+  // Check if we are trying to access Musaveer's local profile
   const match = location.pathname.match(/^\/profile\/([^/]+)/);
-  const isDemoProfile = match && ['musaveer', 'dhavanesh', 'sumith'].includes(match[1]);
+  const isDemoProfile = match && match[1] === 'musaveer';
 
   if (isLoading) {
     return (
@@ -68,11 +60,7 @@ function ProtectedRoute({ children, allowUnonboarded = false }: { children: Reac
 function AppShellWrapper() {
   const { user } = useAuthStore();
   
-  useEffect(() => {
-    if (user?.id) {
-      initializeProfileSync(user.id);
-    }
-  }, [user?.id]);
+  // Profile sync is now handled in App.tsx
 
   // Prevent users from accessing other profiles by URL tweaking
   // We force them to use their own profile ID based on auth
@@ -102,21 +90,21 @@ function AppShellWrapper() {
         <Route path="body" element={<Body />} />
         <Route path="recovery" element={<Recovery />} />
         <Route path="skincare" element={<Skincare />} />
-        <Route path="haircare" element={<Haircare />} />
-        <Route path="progress" element={<Progress />} />
         <Route path="calendar" element={<CalendarView />} />
-        <Route path="journal" element={<Journal />} />
-        <Route path="achievements" element={<Achievements />} />
-        <Route path="leaderboards" element={<Leaderboards />} />
-        <Route path="challenges" element={<Challenges />} />
-        <Route path="challenges/:slug" element={<ChallengeDetail />} />
-        <Route path="coach" element={<Coach />} />
-        <Route path="trainer" element={<TrainerDashboard />} />
-        <Route path="friends" element={<Friends />} />
         <Route path="settings" element={<Settings />} />
+        <Route path="*" element={<Navigate to="command-center" replace />} />
       </Routes>
     </AppShell>
   );
+}
+
+function DirectRouteRedirect() {
+  const location = useLocation();
+  const { user } = useAuthStore();
+  const currentProfileId = useRootStore(state => state.currentProfileId);
+  const targetId = user?.id || currentProfileId || 'musaveer';
+  const subPath = location.pathname.replace(/^\//, '');
+  return <Navigate to={`/profile/${targetId}/${subPath}`} replace />;
 }
 
 const router = createBrowserRouter([
@@ -145,31 +133,40 @@ const router = createBrowserRouter([
     ),
   },
   {
-    path: "/u/:username",
-    element: (
-      <ProtectedRoute>
-        <AppShell>
-          <PublicProfile />
-        </AppShell>
-      </ProtectedRoute>
-    )
-  },
-  {
     path: "/settings",
     element: (
       <ProtectedRoute>
         <Settings />
       </ProtectedRoute>
     ),
-  }
+  },
+  // Top-level direct shortcuts / link compatibility
+  { path: "/today", element: <DirectRouteRedirect /> },
+  { path: "/command-center", element: <DirectRouteRedirect /> },
+  { path: "/workout", element: <DirectRouteRedirect /> },
+  { path: "/running", element: <DirectRouteRedirect /> },
+  { path: "/nutrition", element: <DirectRouteRedirect /> },
+  { path: "/water", element: <DirectRouteRedirect /> },
+  { path: "/body", element: <DirectRouteRedirect /> },
+  { path: "/recovery", element: <DirectRouteRedirect /> },
+  { path: "/skincare", element: <DirectRouteRedirect /> },
+  { path: "/calendar", element: <DirectRouteRedirect /> },
+  { path: "*", element: <Navigate to="/" replace /> }
 ]);
 
 function App() {
   const initializeAuth = useAuthStore(state => state.initializeAuth);
+  const user = useAuthStore(state => state.user);
   
   useEffect(() => {
     initializeAuth();
   }, [initializeAuth]);
+
+  useEffect(() => {
+    if (user?.id) {
+      initializeProfileSync(user.id);
+    }
+  }, [user?.id]);
 
   return <RouterProvider router={router} />;
 }

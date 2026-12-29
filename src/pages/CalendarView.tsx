@@ -1,16 +1,14 @@
 import { useState } from 'react';
-import { useAppStore, useRootStore } from '../data/store';
-import { getChallengeStats, calculateDayStatus } from '../lib/dateUtils';
+import { useAppStore } from '../data/store';
+import { getPersonalTrackerStats, calculateDayStatus } from '../lib/dateUtils';
+import { getExerciseThumbnail } from '../lib/thumbnails';
 import { cn } from '../lib/utils';
-import { addDays, parseISO, format, isAfter, startOfToday, startOfDay } from 'date-fns';
-import { Check, X, Lock, Circle, Activity, Droplet, Moon, Utensils, Minus, BookOpen, Edit3 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { addDays, parseISO, format, startOfDay } from 'date-fns';
+import { Check, X, Lock, Circle, Minus } from 'lucide-react';
 
 export const CalendarView = () => {
-  const { settings, taskCompletions, tasks, workouts, nutrition, sleep, journal } = useAppStore();
-  const { currentProfileId } = useRootStore();
-  const navigate = useNavigate();
-  const stats = getChallengeStats(settings.startDate, settings.endDate);
+  const { settings, taskCompletions, tasks, workouts, nutrition, sleep } = useAppStore();
+  const stats = getPersonalTrackerStats(settings.startDate);
   const startDate = startOfDay(parseISO(settings.startDate));
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
@@ -34,7 +32,8 @@ export const CalendarView = () => {
     return { pushups, pullups, squats };
   };
 
-  const days = Array.from({ length: 100 }, (_, i) => {
+  const totalCalendarDays = Math.max(35, stats.currentDay + 7);
+  const days = Array.from({ length: totalCalendarDays }, (_, i) => {
     const date = addDays(startDate, i);
     const dateStr = format(date, 'yyyy-MM-dd');
     
@@ -54,7 +53,7 @@ export const CalendarView = () => {
     <div className="pb-24 animate-fade-in">
       <div className="mb-6">
         <h1 className="text-3xl font-black tracking-tight text-white uppercase">CALENDAR</h1>
-        <p className="text-primary font-bold tracking-widest text-sm mt-1 uppercase">DAY {stats.currentDay > 100 ? 100 : stats.currentDay} / 100</p>
+        <p className="text-primary font-bold tracking-widest text-sm mt-1 uppercase">DAY {stats.currentDay}</p>
       </div>
 
       <div className="card mb-8">
@@ -65,77 +64,71 @@ export const CalendarView = () => {
               title={`${d.dateDisplay} - ${d.completedCount}/${d.totalCount} Tasks`}
               onClick={() => setSelectedDate(d.date)}
               className={cn(
-                "cursor-pointer aspect-[3/4] rounded-lg flex flex-col items-center justify-center p-2 text-xs font-bold transition-all border group relative overflow-hidden",
-                d.status === 'completed' && "bg-success/20 text-success border-success/50 hover:bg-success/30",
-                d.status === 'partial' && "bg-orange-500/10 text-orange-500 border-orange-500/50 hover:bg-orange-500/20",
-                d.status === 'failed' && "bg-red-500/10 text-red-500 border-red-500/30 hover:bg-red-500/20",
-                d.status === 'pending' && "bg-surfaceHighlight text-white border-border hover:border-primary/50",
-                d.status === 'future' && "bg-surface text-textMuted border-transparent opacity-40 hover:opacity-60"
+                "cursor-pointer aspect-[3/4] rounded-2xl flex flex-col items-center justify-center p-2 text-xs font-bold transition-all duration-200 border backdrop-blur-xl group relative overflow-hidden hover:-translate-y-0.5 hover:shadow-lg",
+                d.status === 'completed' && "bg-emerald-500/20 text-emerald-300 border-emerald-400/40 hover:bg-emerald-500/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]",
+                d.status === 'partial' && "bg-orange-500/15 text-orange-300 border-orange-400/40 hover:bg-orange-500/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]",
+                d.status === 'failed' && "bg-rose-500/15 text-rose-300 border-rose-400/30 hover:bg-rose-500/25",
+                d.status === 'pending' && "bg-white/[0.12] text-white border-amber-400/50 ring-1 ring-amber-400/30 hover:border-amber-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_24px_rgba(245,158,11,0.15)]",
+                d.status === 'future' && "bg-white/[0.03] text-slate-400 border-white/[0.06] opacity-55 hover:opacity-80"
               )}
             >
-              <div className="absolute top-1 right-1">
-                {d.status === 'completed' && <Check className="w-4 h-4 text-success drop-shadow-md" strokeWidth={3} />}
-                {d.status === 'partial' && <Minus className="w-4 h-4 text-orange-500" strokeWidth={3} />}
-                {d.status === 'failed' && <X className="w-4 h-4 text-red-500" strokeWidth={3} />}
-                {d.status === 'pending' && <Circle className="w-3 h-3 text-primary animate-pulse" strokeWidth={3} />}
-                {d.status === 'future' && <Lock className="w-3 h-3 text-textMuted" />}
+              <div className="absolute top-1.5 right-1.5">
+                {d.status === 'completed' && <Check className="w-4 h-4 text-emerald-400 drop-shadow-md" strokeWidth={3} />}
+                {d.status === 'partial' && <Minus className="w-4 h-4 text-orange-400" strokeWidth={3} />}
+                {d.status === 'failed' && <X className="w-4 h-4 text-rose-400" strokeWidth={3} />}
+                {d.status === 'pending' && <Circle className="w-3 h-3 text-amber-400 animate-pulse" strokeWidth={3} />}
+                {d.status === 'future' && <Lock className="w-3 h-3 text-slate-400" />}
               </div>
 
-              {journal[d.date] && journal[d.date].content && journal[d.date].content.trim().length > 0 && (
-                <div className="absolute top-1 left-1 z-10">
-                  <BookOpen className="w-3.5 h-3.5 text-primary drop-shadow-md" />
-                </div>
-              )}
-
-              <span className="opacity-60 text-[10px] tracking-widest uppercase truncate w-full text-center mt-2">{format(parseISO(d.date), 'MMM d')}</span>
+              <span className="opacity-70 text-[10px] tracking-widest uppercase truncate w-full text-center mt-2">{format(parseISO(d.date), 'MMM d')}</span>
               <span className="text-xl font-black mt-1">{d.day}</span>
 
               {/* Progress bar line for partial / pending */}
               {(d.status === 'pending' || d.status === 'failed') && d.totalCount > 0 && d.completedCount > 0 && (
-                <div className="absolute bottom-0 left-0 h-1 bg-primary" style={{ width: `${(d.completedCount / d.totalCount) * 100}%` }}></div>
+                <div className="absolute bottom-0 left-0 h-1 bg-amber-400" style={{ width: `${(d.completedCount / d.totalCount) * 100}%` }}></div>
               )}
             </div>
           ))}
         </div>
         
-        <div className="mt-8 flex flex-wrap gap-4 justify-center text-xs font-bold tracking-widest text-textMuted uppercase">
-          <div className="flex items-center space-x-2">
-            <Check className="w-4 h-4 text-success" strokeWidth={3} />
+        <div className="mt-8 flex flex-wrap gap-3 justify-center text-[11px] font-bold tracking-widest text-slate-300 uppercase">
+          <div className="apple-pill px-3.5 py-1.5 flex items-center space-x-2">
+            <Check className="w-3.5 h-3.5 text-emerald-400" strokeWidth={3} />
             <span>Completed</span>
           </div>
-          <div className="flex items-center space-x-2">
-            <Minus className="w-4 h-4 text-orange-500" strokeWidth={3} />
+          <div className="apple-pill px-3.5 py-1.5 flex items-center space-x-2">
+            <Minus className="w-3.5 h-3.5 text-orange-400" strokeWidth={3} />
             <span>Partial</span>
           </div>
-          <div className="flex items-center space-x-2">
-            <X className="w-4 h-4 text-red-500" strokeWidth={3} />
+          <div className="apple-pill px-3.5 py-1.5 flex items-center space-x-2">
+            <X className="w-3.5 h-3.5 text-rose-400" strokeWidth={3} />
             <span>Missed</span>
           </div>
-          <div className="flex items-center space-x-2">
-            <Circle className="w-4 h-4 text-primary" strokeWidth={3} />
+          <div className="apple-pill px-3.5 py-1.5 flex items-center space-x-2">
+            <Circle className="w-3.5 h-3.5 text-amber-400" strokeWidth={3} />
             <span>Pending</span>
           </div>
-          <div className="flex items-center space-x-2">
-            <Lock className="w-4 h-4 text-textMuted" />
+          <div className="apple-pill px-3.5 py-1.5 flex items-center space-x-2">
+            <Lock className="w-3.5 h-3.5 text-slate-400" />
             <span>Future</span>
           </div>
         </div>
       </div>
 
       {selectedDate && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in" onClick={() => setSelectedDate(null)}>
-          <div className="bg-surface border border-border rounded-2xl p-6 max-w-md w-full shadow-2xl animate-slide-up max-h-[90vh] overflow-y-auto custom-scrollbar" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/55 backdrop-blur-md animate-fade-in" onClick={() => setSelectedDate(null)}>
+          <div className="apple-glass-elevated rounded-3xl p-6 max-w-md w-full animate-slide-up max-h-[90vh] overflow-y-auto custom-scrollbar" onClick={e => e.stopPropagation()}>
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-2xl font-black text-white uppercase tracking-wider">{format(parseISO(selectedDate), 'dd/MM/yyyy')}</h2>
-              <button onClick={() => setSelectedDate(null)} className="text-textMuted hover:text-white transition-colors">
+              <button onClick={() => setSelectedDate(null)} className="text-slate-400 hover:text-white transition-colors">
                 <X className="w-6 h-6" />
               </button>
             </div>
 
-            <div className="space-y-4">
-              <div className="flex items-center justify-between p-4 bg-surfaceHighlight rounded-xl border border-border">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between p-4 apple-glass-tile rounded-2xl">
                 <div className="flex items-center space-x-3">
-                  <Activity className="w-5 h-5 text-primary" />
+                  <img src="/images/3d/weights.png" alt="" className="w-6 h-6 object-contain" />
                   <span className="font-bold tracking-widest uppercase text-sm">Workouts</span>
                 </div>
                 <span className="font-black text-white">
@@ -147,26 +140,26 @@ export const CalendarView = () => {
                 const bwStats = getBodyweightStats(selectedDate);
                 if (bwStats.pushups > 0 || bwStats.pullups > 0 || bwStats.squats > 0) {
                   return (
-                    <div className="p-4 bg-surfaceHighlight rounded-xl border border-border space-y-2">
+                    <div className="p-4 apple-glass-tile rounded-2xl space-y-2">
                       <div className="flex items-center space-x-3 mb-3">
-                        <Activity className="w-5 h-5 text-primary" />
+                        <img src="/images/3d/biceps.png" alt="" className="w-6 h-6 object-contain" />
                         <span className="font-bold tracking-widest uppercase text-sm">Bodyweight Basics</span>
                       </div>
                       {bwStats.pushups > 0 && (
                         <div className="flex justify-between text-sm">
-                          <span className="text-textMuted uppercase tracking-wider font-bold">Pushups</span>
+                          <span className="text-slate-400 uppercase tracking-wider font-bold">Pushups</span>
                           <span className="text-white font-black">{bwStats.pushups} reps</span>
                         </div>
                       )}
                       {bwStats.pullups > 0 && (
                         <div className="flex justify-between text-sm">
-                          <span className="text-textMuted uppercase tracking-wider font-bold">Pullups</span>
+                          <span className="text-slate-400 uppercase tracking-wider font-bold">Pullups</span>
                           <span className="text-white font-black">{bwStats.pullups} reps</span>
                         </div>
                       )}
                       {bwStats.squats > 0 && (
                         <div className="flex justify-between text-sm">
-                          <span className="text-textMuted uppercase tracking-wider font-bold">Squats</span>
+                          <span className="text-slate-400 uppercase tracking-wider font-bold">Squats</span>
                           <span className="text-white font-black">{bwStats.squats} reps</span>
                         </div>
                       )}
@@ -185,20 +178,23 @@ export const CalendarView = () => {
                   
                   if (exercisesWithCompletedSets.length > 0) {
                     return (
-                      <div className="p-4 bg-surfaceHighlight rounded-xl border border-border space-y-2">
+                      <div className="p-4 apple-glass-tile rounded-2xl space-y-2">
                         <div className="flex items-center space-x-3 mb-3">
-                          <Activity className="w-5 h-5 text-primary" />
+                          <img src="/images/3d/weights.png" alt="" className="w-6 h-6 object-contain" />
                           <span className="font-bold tracking-widest uppercase text-sm">Weight Training</span>
                         </div>
                         {exercisesWithCompletedSets.map((ex, idx) => {
                           const completedSets = ex.sets.filter(s => s.completed);
                           const bestSet = completedSets.reduce((best, current) => current.weight > best.weight ? current : best, completedSets[0]);
                           return (
-                            <div key={`${ex.id}-${idx}`} className="flex justify-between text-sm items-center border-b border-border/50 pb-2 last:border-0 last:pb-0">
-                              <span className="text-textMuted uppercase tracking-wider font-bold">{ex.name}</span>
+                            <div key={`${ex.id}-${idx}`} className="flex justify-between text-sm items-center border-b border-white/[0.08] pb-2 last:border-0 last:pb-0">
+                              <span className="text-slate-300 uppercase tracking-wider font-bold inline-flex items-center gap-2">
+                                <img src={getExerciseThumbnail(ex.name)} alt="" className="w-4 h-4 object-contain" />
+                                {ex.name}
+                              </span>
                               <span className="text-white font-black text-right">
                                 {completedSets.length} sets 
-                                <span className="text-textMuted text-[10px] ml-2 font-bold tracking-widest">BEST: {bestSet.weight}kg × {bestSet.reps}</span>
+                                <span className="text-slate-400 text-[10px] ml-2 font-bold tracking-widest">BEST: {bestSet.weight}kg × {bestSet.reps}</span>
                               </span>
                             </div>
                           );
@@ -210,9 +206,9 @@ export const CalendarView = () => {
                 return null;
               })()}
 
-              <div className="flex items-center justify-between p-4 bg-surfaceHighlight rounded-xl border border-border">
+              <div className="flex items-center justify-between p-4 apple-glass-tile rounded-2xl">
                 <div className="flex items-center space-x-3">
-                  <Utensils className="w-5 h-5 text-orange-500" />
+                  <img src="/images/3d/fire.png" alt="" className="w-6 h-6 object-contain" />
                   <span className="font-bold tracking-widest uppercase text-sm">Calories</span>
                 </div>
                 <span className="font-black text-white">
@@ -220,9 +216,9 @@ export const CalendarView = () => {
                 </span>
               </div>
 
-              <div className="flex items-center justify-between p-4 bg-surfaceHighlight rounded-xl border border-border">
+              <div className="flex items-center justify-between p-4 apple-glass-tile rounded-2xl">
                 <div className="flex items-center space-x-3">
-                  <Utensils className="w-5 h-5 text-red-500" />
+                  <img src="/images/3d/chicken.png" alt="" className="w-6 h-6 object-contain" />
                   <span className="font-bold tracking-widest uppercase text-sm">Protein</span>
                 </div>
                 <span className="font-black text-white">
@@ -230,9 +226,9 @@ export const CalendarView = () => {
                 </span>
               </div>
 
-              <div className="flex items-center justify-between p-4 bg-surfaceHighlight rounded-xl border border-border">
+              <div className="flex items-center justify-between p-4 apple-glass-tile rounded-2xl">
                 <div className="flex items-center space-x-3">
-                  <Moon className="w-5 h-5 text-blue-400" />
+                  <img src="/images/3d/bed.png" alt="" className="w-6 h-6 object-contain" />
                   <span className="font-bold tracking-widest uppercase text-sm">Sleep</span>
                 </div>
                 <span className="font-black text-white">
@@ -240,60 +236,14 @@ export const CalendarView = () => {
                 </span>
               </div>
 
-              <div className="flex items-center justify-between p-4 bg-surfaceHighlight rounded-xl border border-border">
+              <div className="flex items-center justify-between p-4 apple-glass-tile rounded-2xl">
                 <div className="flex items-center space-x-3">
-                  <Droplet className="w-5 h-5 text-blue-500" />
+                  <img src="/images/3d/droplet.png" alt="" className="w-6 h-6 object-contain" />
                   <span className="font-bold tracking-widest uppercase text-sm">Water</span>
                 </div>
                 <span className="font-black text-white">
                   {nutrition[selectedDate]?.water || 0} ml
                 </span>
-              </div>
-
-              <div className="p-4 bg-surfaceHighlight rounded-xl border border-border space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-3">
-                    <BookOpen className="w-5 h-5 text-primary" />
-                    <span className="font-bold tracking-widest uppercase text-sm">Journal</span>
-                  </div>
-                  {(!isAfter(parseISO(selectedDate), startOfToday()) || journal[selectedDate]) && (
-                    <button 
-                      onClick={() => navigate(`/profile/${currentProfileId}/journal?date=${selectedDate}`)}
-                      className="text-xs font-bold tracking-widest text-primary flex items-center space-x-1 hover:text-white transition-colors uppercase"
-                    >
-                      <Edit3 className="w-3 h-3" />
-                      <span>{journal[selectedDate] ? 'Edit' : 'Add'}</span>
-                    </button>
-                  )}
-                </div>
-                
-                {journal[selectedDate] ? (
-                  <div className="space-y-3">
-                    <div className="flex gap-4">
-                      <div className="flex flex-col">
-                        <span className="text-[10px] text-textMuted font-bold uppercase tracking-widest">Mood</span>
-                        <span className="text-white font-medium capitalize">{journal[selectedDate].mood}</span>
-                      </div>
-                      <div className="flex flex-col">
-                        <span className="text-[10px] text-textMuted font-bold uppercase tracking-widest">Energy</span>
-                        <span className="text-white font-medium">{journal[selectedDate].energy}/5</span>
-                      </div>
-                    </div>
-                    
-                    {journal[selectedDate].content && (
-                      <div className="mt-2">
-                        <span className="text-[10px] text-textMuted font-bold uppercase tracking-widest mb-1 block">Notes</span>
-                        <div className="text-sm text-white/80 whitespace-pre-wrap max-h-40 overflow-y-auto pr-2 custom-scrollbar border border-border/50 rounded-lg p-3 bg-surface">
-                          {journal[selectedDate].content}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="text-sm text-textMuted italic">
-                    No journal recorded for this day.
-                  </div>
-                )}
               </div>
             </div>
             

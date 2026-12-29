@@ -3,7 +3,7 @@ import { useAuthStore } from '../lib/auth';
 import { leaderboardService } from '../lib/leaderboard';
 import type { LeaderboardEntry, LeaderboardScope, LeaderboardPeriod } from '../lib/leaderboard';
 import { Trophy, Shield } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { cn } from '../lib/utils';
 
 const LEAGUE_COLORS: Record<string, string> = {
@@ -17,6 +17,7 @@ const LEAGUE_COLORS: Record<string, string> = {
 
 export const Leaderboards = () => {
   const { user } = useAuthStore();
+  const { profileId } = useParams<{ profileId: string }>();
   const [scope, setScope] = useState<LeaderboardScope>('FRIENDS');
   const [period, setPeriod] = useState<LeaderboardPeriod>('THIS_WEEK');
   
@@ -126,7 +127,7 @@ export const Leaderboards = () => {
              <p className="text-textMuted text-sm mb-6">No activity recorded for this period.</p>
           )}
           {scope === 'FRIENDS' && (
-             <Link to="/friends" className="bg-primary text-black font-bold uppercase tracking-widest text-xs px-6 py-3 rounded-lg hover:bg-primary/90">
+             <Link to={`/profile/${profileId || user?.id || 'musaveer'}/friends`} className="bg-primary text-black font-bold uppercase tracking-widest text-xs px-6 py-3 rounded-lg hover:bg-primary/90">
                Find Friends
              </Link>
           )}

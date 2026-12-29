@@ -3,26 +3,37 @@ import { Sparkles, Activity } from 'lucide-react';
 import { aiService } from '../../lib/ai/aiService';
 import type { AIResponse } from '../../lib/ai/aiService';
 import { useAuthStore } from '../../lib/auth';
+import { useAppStore } from '../../data/store';
 
 export const TodayAIBrief = () => {
   const { user } = useAuthStore();
+  const currentProfileId = useAppStore(state => state.currentProfileId);
+  const targetId = user?.id || currentProfileId || 'musaveer';
+
   const [briefing, setBriefing] = useState<AIResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!user) return;
+    let isMounted = true;
     const loadBrief = async () => {
       try {
-        const response = await aiService.getDailyBriefing(user.id);
-        setBriefing(response);
+        const response = await aiService.getDailyBriefing(targetId);
+        if (isMounted) setBriefing(response);
       } catch (err) {
         console.error("Failed to load AI briefing:", err);
+        if (isMounted) {
+          setBriefing({
+            content: "Welcome to your Personal Tracker. Focus on your scheduled training and hit your protein target today.",
+            confidence: 'PARTIAL_CONTEXT'
+          });
+        }
       } finally {
-        setLoading(false);
+        if (isMounted) setLoading(false);
       }
     };
     loadBrief();
-  }, [user]);
+    return () => { isMounted = false; };
+  }, [targetId]);
 
   if (loading) {
     return (
@@ -53,8 +64,8 @@ export const TodayAIBrief = () => {
             <Sparkles className="w-4 h-4 text-purple-400" />
           </div>
           <div>
-            <h3 className="text-sm font-black text-white tracking-widest uppercase">ARC</h3>
-            <p className="text-[10px] font-bold text-textMuted tracking-widest uppercase">Your Personal Intelligence</p>
+            <h3 className="text-sm font-black text-white tracking-widest uppercase">ARC INTELLIGENCE</h3>
+            <p className="text-[10px] font-bold text-textMuted tracking-widest uppercase">Daily Personalized Brief</p>
           </div>
         </div>
         

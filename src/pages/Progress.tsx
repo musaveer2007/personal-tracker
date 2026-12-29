@@ -3,8 +3,10 @@ import { useAppStore } from '../data/store';
 import { ProgressAnalyticsService } from '../lib/analytics/ProgressAnalyticsService';
 import { calculateStreak } from '../lib/dateUtils';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
-import { Sparkles, Flame, TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import { Sparkles, Flame, TrendingUp, TrendingDown, Minus, Lock } from 'lucide-react';
 import { aiService } from '../lib/ai/aiService';
+import { EntitlementService } from '../lib/entitlements';
+import { Link } from 'react-router-dom';
 
 export const Progress = () => {
   const store = useAppStore();
@@ -36,7 +38,7 @@ export const Progress = () => {
     weight: m.weight
   }));
 
-  const goalProgress = 78; // Mocked goal progress for the UI as per prompt design
+  const goalProgress = Math.round((stats.workoutAdherence + stats.proteinAdherence + stats.waterAdherence + stats.sleepAdherence) / 4);
 
   return (
     <div className="pb-32 animate-fade-in max-w-2xl mx-auto">
@@ -152,55 +154,77 @@ export const Progress = () => {
 
       <div className="w-full h-px bg-border my-8" />
 
-      {/* Transformation Timeline */}
-      <div className="mb-8">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-sm font-bold tracking-widest text-textMuted uppercase">TRANSFORMATION TIMELINE</h2>
+      {/* Soft Paywall for Advanced Progress */}
+      {!EntitlementService.hasEntitlement(store.currentProfileId, 'ADVANCED_PROGRESS') ? (
+        <div className="mb-8 border border-blue-500/30 rounded-2xl p-8 bg-blue-900/10 text-center relative overflow-hidden">
+          <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
+            <Lock className="w-32 h-32 text-blue-400" />
+          </div>
+          <Lock className="w-8 h-8 text-blue-400 mx-auto mb-4" />
+          <h2 className="text-xl font-bold text-white mb-2">ADVANCED PROGRESS</h2>
+          <p className="text-gray-400 max-w-md mx-auto mb-6">
+            Unlock deeper trends, personal insights, transformation timeline, and long-term analysis.
+          </p>
+          <Link 
+            to={`/profile/${store.currentProfileId}/pricing`}
+            className="inline-flex items-center justify-center px-6 py-3 bg-gradient-to-r from-blue-500 to-indigo-600 text-white rounded-lg font-bold hover:from-blue-600 hover:to-indigo-700 transition-colors"
+          >
+            Upgrade to Pro
+          </Link>
         </div>
-        <div className="space-y-6 pl-4 border-l-2 border-border ml-2">
-          {timeline.map((event, i) => (
-            <div key={i} className="relative">
-              <div className="absolute -left-[23px] top-1 bg-background p-1">
-                <div className="w-3 h-3 rounded-full bg-primary" />
-              </div>
-              <div className="bg-surface border border-border rounded-xl p-4 ml-4">
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-[10px] font-black text-primary tracking-widest uppercase bg-primary/10 px-2 py-1 rounded">
-                    {event.type}
-                  </span>
-                  <span className="text-[10px] font-bold text-textMuted tracking-widest uppercase">
-                    {new Date(event.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                  </span>
-                </div>
-                <h3 className="font-black text-white uppercase tracking-wider mb-1">{event.title}</h3>
-                <p className="text-sm font-medium text-textMuted">{event.description}</p>
-              </div>
+      ) : (
+        <>
+          {/* Transformation Timeline */}
+          <div className="mb-8">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-sm font-bold tracking-widest text-textMuted uppercase">TRANSFORMATION TIMELINE</h2>
             </div>
-          ))}
-        </div>
-      </div>
+            <div className="space-y-6 pl-4 border-l-2 border-border ml-2">
+              {timeline.map((event, i) => (
+                <div key={i} className="relative">
+                  <div className="absolute -left-[23px] top-1 bg-background p-1">
+                    <div className="w-3 h-3 rounded-full bg-primary" />
+                  </div>
+                  <div className="bg-surface border border-border rounded-xl p-4 ml-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="text-[10px] font-black text-primary tracking-widest uppercase bg-primary/10 px-2 py-1 rounded">
+                        {event.type}
+                      </span>
+                      <span className="text-[10px] font-bold text-textMuted tracking-widest uppercase">
+                        {new Date(event.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                      </span>
+                    </div>
+                    <h3 className="font-black text-white uppercase tracking-wider mb-1">{event.title}</h3>
+                    <p className="text-sm font-medium text-textMuted">{event.description}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
 
-      <div className="w-full h-px bg-border my-8" />
+          <div className="w-full h-px bg-border my-8" />
 
-      {/* ARC Insight */}
-      <div className="mb-8">
-        <h2 className="text-sm font-bold tracking-widest text-textMuted uppercase mb-4 flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-purple-400" /> ARC INSIGHT
-        </h2>
-        <div className="bg-gradient-to-br from-surface to-background border border-purple-500/20 p-6 rounded-2xl relative overflow-hidden">
-           <div className="absolute top-0 right-0 p-4 opacity-5 pointer-events-none">
-             <Sparkles className="w-24 h-24 text-purple-400" />
-           </div>
-           {loadingInsight ? (
-             <div className="animate-pulse space-y-2 relative z-10">
-               <div className="h-4 w-3/4 bg-surfaceHighlight rounded"></div>
-               <div className="h-4 w-1/2 bg-surfaceHighlight rounded"></div>
-             </div>
-           ) : (
-             <p className="relative z-10 text-sm font-medium text-textMuted whitespace-pre-wrap">{aiInsight}</p>
-           )}
-        </div>
-      </div>
+          {/* ARC Insight */}
+          <div className="mb-8">
+            <h2 className="text-sm font-bold tracking-widest text-textMuted uppercase mb-4 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-purple-400" /> ARC INSIGHT
+            </h2>
+            <div className="bg-gradient-to-br from-surface to-background border border-purple-500/20 p-6 rounded-2xl relative overflow-hidden">
+               <div className="absolute top-0 right-0 p-4 opacity-5 pointer-events-none">
+                 <Sparkles className="w-24 h-24 text-purple-400" />
+               </div>
+               {loadingInsight ? (
+                 <div className="animate-pulse space-y-2 relative z-10">
+                   <div className="h-4 w-3/4 bg-surfaceHighlight rounded"></div>
+                   <div className="h-4 w-1/2 bg-surfaceHighlight rounded"></div>
+                 </div>
+               ) : (
+                 <p className="relative z-10 text-sm font-medium text-textMuted whitespace-pre-wrap">{aiInsight}</p>
+               )}
+            </div>
+          </div>
+        </>
+      )}
 
     </div>
   );

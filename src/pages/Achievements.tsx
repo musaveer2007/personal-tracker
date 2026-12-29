@@ -3,14 +3,17 @@ import { useAuthStore } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { ACHIEVEMENTS } from '../lib/achievements';
 import type { Category } from '../lib/achievements';
-import { Trophy, CheckCircle, Lock } from 'lucide-react';
+import { Trophy, CheckCircle, Lock, Award } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useRootStore } from '../data/store';
+import { calculateStreak } from '../lib/dateUtils';
 
 export const Achievements = () => {
   const { user } = useAuthStore();
   const currentProfileId = useRootStore(state => state.currentProfileId);
-  const targetId = user?.id || currentProfileId;
+  const profiles = useRootStore(state => state.profiles);
+  const gritBalances = useRootStore(state => state.gritBalances);
+  const targetId = user?.id || currentProfileId || 'musaveer';
   
   const [unlockedCodes, setUnlockedCodes] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(true);
@@ -20,36 +23,67 @@ export const Achievements = () => {
     if (!targetId) return;
 
     const fetchAchievements = async () => {
-      const { data } = await supabase
-        .from('user_achievements')
-        .select('achievement_code')
-        .eq('profile_id', targetId);
-      
-      if (data) {
-        setUnlockedCodes(new Set(data.map(d => d.achievement_code)));
+      const unlocked = new Set<string>();
+
+      // 1. Try Supabase
+      try {
+        const { data } = await supabase
+          .from('user_achievements')
+          .select('achievement_code')
+          .eq('profile_id', targetId);
+        
+        if (data && data.length > 0) {
+          data.forEach(d => unlocked.add(d.achievement_code));
+        }
+      } catch {
+        // Fall through
       }
+
+      // 2. Local state evaluation
+      const profile = profiles[targetId] || profiles['musaveer'];
+      if (profile) {
+        const grit = gritBalances[targetId] || { totalXP: 0 };
+        const streak = calculateStreak(profile.tasks || [], profile.taskCompletions || []);
+        const workoutsCount = (profile.workouts || []).filter(w => w.completed || (w.exercises && w.exercises.length > 0)).length;
+        const runsCount = (profile.runs || []).length;
+        const journalsCount = Object.keys(profile.journal || {}).length;
+        const waterCount = Object.values(profile.nutrition || {}).filter(n => n.water >= (profile.settings?.targetWater || 3000)).length;
+        const proteinCount = Object.values(profile.nutrition || {}).filter(n => n.protein >= (profile.settings?.targetProtein || 140)).length;
+        const sleepCount = Object.values(profile.sleep || {}).filter(s => s.hours >= 7).length;
+
+        if (workoutsCount >= 1) unlocked.add('FIRST_WORKOUT');
+        if (workoutsCount >= 10) unlocked.add('WORKOUT_10');
+        if (workoutsCount >= 25) unlocked.add('WORKOUT_25');
+        if (workoutsCount >= 50) unlocked.add('WORKOUT_50');
+        if (workoutsCount >= 100) unlocked.add('WORKOUT_100');
+
+        if (runsCount >= 1) unlocked.add('FIRST_RUN');
+        if (journalsCount >= 1) unlocked.add('FIRST_JOURNAL');
+
+        if (streak >= 3) unlocked.add('THREE_DAY_GRIT');
+        if (streak >= 7) unlocked.add('SEVEN_DAY_GRIT');
+        if (streak >= 14) unlocked.add('FOURTEEN_DAY_GRIT');
+        if (streak >= 30) unlocked.add('THIRTY_DAY_GRIT');
+
+        if (grit.totalXP >= 500) unlocked.add('GRIT_500');
+        if (grit.totalXP >= 1000) unlocked.add('GRIT_1000');
+        if (grit.totalXP >= 2500) unlocked.add('GRIT_2500');
+        if (grit.totalXP >= 5000) unlocked.add('GRIT_5000');
+
+        if (proteinCount >= 1) unlocked.add('PROTEIN_FIRST');
+        if (proteinCount >= 7) unlocked.add('PROTEIN_7');
+        if (waterCount >= 1) unlocked.add('WATER_FIRST');
+        if (waterCount >= 7) unlocked.add('WATER_7');
+        if (sleepCount >= 1) unlocked.add('SLEEP_FIRST');
+        if (sleepCount >= 7) unlocked.add('SLEEP_7');
+      }
+
+      setUnlockedCodes(unlocked);
       setIsLoading(false);
     };
 
     fetchAchievements();
-
-    const channel = supabase
-      .channel('public:user_achievements')
-      .on('postgres_changes', { 
-        event: 'INSERT', 
-        schema: 'public', 
-        table: 'user_achievements',
-        filter: `profile_id=eq.${targetId}`
-      }, (payload) => {
-        const newCode = (payload.new as any).achievement_code;
-        setUnlockedCodes(prev => new Set(prev).add(newCode));
-      })
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [targetId]);
+  }, [targetId, profiles, gritBalances]);
 
   const allAchievements = Object.values(ACHIEVEMENTS);
   const categories = ['All', ...Array.from(new Set(allAchievements.map(a => a.category)))];
@@ -59,89 +93,119 @@ export const Achievements = () => {
     return allAchievements.filter(a => a.category === activeCategory);
   }, [activeCategory, allAchievements]);
 
+  const unlockedCount = allAchievements.filter(a => unlockedCodes.has(a.code)).length;
+  const progressPercent = Math.round((unlockedCount / allAchievements.length) * 100);
+
+  const getRarityBadge = (rarity: string) => {
+    switch (rarity) {
+      case 'LEGENDARY': return 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20';
+      case 'EPIC': return 'bg-purple-500/10 text-purple-400 border-purple-500/20';
+      case 'RARE': return 'bg-blue-500/10 text-blue-400 border-blue-500/20';
+      case 'UNCOMMON': return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
+      default: return 'bg-surfaceHighlight text-textMuted border-border';
+    }
+  };
+
   if (isLoading) {
-    return <div className="p-8 text-center text-textMuted uppercase tracking-widest font-bold">Loading...</div>;
+    return (
+      <div className="pb-32 px-4 pt-12 animate-pulse text-center text-textMuted font-bold uppercase tracking-widest max-w-4xl mx-auto">
+        Loading Achievements...
+      </div>
+    );
   }
 
   return (
-    <div className="pb-24 animate-fade-in">
-      <div className="flex justify-between items-center mb-6">
+    <div className="pb-32 animate-fade-in relative min-h-screen max-w-4xl mx-auto">
+      <div className="mb-6 px-4 pt-4 flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-black tracking-tight text-white uppercase">ACHIEVEMENTS</h1>
-          <p className="text-textMuted font-medium tracking-wider text-sm mt-1 uppercase">EARN YOUR BADGES</p>
+          <h1 className="text-3xl font-black tracking-tight text-white uppercase flex items-center gap-3">
+            <Trophy className="w-8 h-8 text-primary" /> ACHIEVEMENTS
+          </h1>
+          <p className="text-textMuted font-bold tracking-widest text-xs mt-1 uppercase">UNCOMPROMISING MILESTONES</p>
         </div>
-        <div className="bg-surfaceHighlight/50 border border-border px-4 py-2 rounded-lg text-center">
-          <p className="text-xl font-black text-primary">{unlockedCodes.size} <span className="text-sm text-textMuted">/ {allAchievements.length}</span></p>
-        </div>
-      </div>
-      
-      <div className="flex overflow-x-auto space-x-2 mb-8 pb-2 no-scrollbar">
-        {categories.map(category => (
-          <button
-            key={category}
-            onClick={() => setActiveCategory(category as Category | 'All')}
-            className={cn(
-              "px-4 py-2 rounded-full whitespace-nowrap text-xs font-bold uppercase tracking-widest transition-colors",
-              activeCategory === category 
-                ? "bg-primary text-background" 
-                : "bg-surface border border-border text-textMuted hover:text-white"
-            )}
-          >
-            {category}
-          </button>
-        ))}
-      </div>
-      
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {filteredAchievements.map(achievement => {
-          const isUnlocked = unlockedCodes.has(achievement.code);
-          
-          return (
+
+        {/* Unlocked Progress Header */}
+        <div className="bg-surface border border-border px-4 py-2.5 rounded-2xl flex items-center gap-4 w-fit">
+          <div>
+            <div className="text-[10px] font-bold text-textMuted uppercase tracking-widest mb-1">UNLOCKED</div>
+            <div className="text-lg font-black text-white">{unlockedCount} / {allAchievements.length} ({progressPercent}%)</div>
+          </div>
+          <div className="w-20 h-2 bg-surfaceHighlight rounded-full overflow-hidden">
             <div 
-              key={achievement.code}
+              className="h-full bg-primary rounded-full transition-all duration-500"
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Category Pills */}
+      <div className="px-4 mb-8">
+        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2">
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              onClick={() => setActiveCategory(cat as any)}
               className={cn(
-                "p-6 rounded-xl border flex flex-col gap-4 transition-all duration-300 relative overflow-hidden",
-                isUnlocked 
-                  ? "bg-surface border-primary/30 shadow-[0_0_15px_rgba(245,158,11,0.1)] hover:border-primary/60" 
-                  : "bg-surface/30 border-border opacity-60"
+                "px-4 py-2 rounded-xl text-xs font-bold tracking-widest uppercase whitespace-nowrap border transition-all",
+                activeCategory === cat 
+                  ? "border-primary text-black bg-primary font-black shadow-md shadow-primary/10" 
+                  : "border-border text-textMuted bg-surface hover:text-white hover:border-border/80"
               )}
             >
-              <div className="flex items-start gap-4 z-10">
-                <div className={cn(
-                  "w-14 h-14 rounded-full flex items-center justify-center flex-shrink-0 border",
-                  isUnlocked ? "bg-primary/20 border-primary/30 text-primary shadow-inner shadow-primary/20" : "bg-surfaceHighlight border-border text-textMuted"
-                )}>
-                  {isUnlocked ? <Trophy className="w-7 h-7" /> : <Lock className="w-6 h-6" />}
-                </div>
-                
-                <div className="flex-1">
-                  <h3 className={cn(
-                    "font-black tracking-widest uppercase mb-1",
-                    isUnlocked ? "text-white" : "text-textMuted"
-                  )}>{achievement.name}</h3>
-                  <p className="text-sm font-medium text-textMuted">{isUnlocked ? achievement.description : 'Locked'}</p>
-                </div>
+              {cat}
+            </button>
+          ))}
+        </div>
+      </div>
 
-                {isUnlocked && (
-                  <div className="ml-auto">
-                    <CheckCircle className="w-6 h-6 text-primary" />
-                  </div>
-                )}
+      {/* Achievements Grid */}
+      <div className="px-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+        {filteredAchievements.map((item) => {
+          const isUnlocked = unlockedCodes.has(item.code);
+
+          return (
+            <div 
+              key={item.code}
+              className={cn(
+                "border rounded-2xl p-5 flex items-start gap-4 transition-all",
+                isUnlocked 
+                  ? "bg-surface border-border shadow-md" 
+                  : "bg-surface/30 border-border/40 opacity-55"
+              )}
+            >
+              <div className={cn(
+                "w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 border",
+                isUnlocked 
+                  ? "bg-primary/20 text-primary border-primary/30" 
+                  : "bg-surfaceHighlight text-textMuted border-border"
+              )}>
+                {isUnlocked ? <Award className="w-6 h-6" /> : <Lock className="w-5 h-5 text-textMuted" />}
               </div>
 
-              <div className="mt-auto pt-2 border-t border-border/50 flex justify-between items-center z-10">
-                <span className="text-[9px] font-bold tracking-widest text-textMuted uppercase">
-                  {achievement.category}
-                </span>
-                <span className={cn(
-                  "text-[9px] font-black tracking-widest uppercase px-2 py-0.5 rounded-sm bg-background",
-                  achievement.rarity === 'LEGENDARY' ? 'text-yellow-400 border border-yellow-400/30' :
-                  achievement.rarity === 'EPIC' ? 'text-purple-400 border border-purple-400/30' :
-                  achievement.rarity === 'RARE' ? 'text-blue-400 border border-blue-400/30' :
-                  achievement.rarity === 'UNCOMMON' ? 'text-green-400 border border-green-400/30' : 'text-gray-400 border border-gray-400/30'
-                )}>
-                  {achievement.rarity}
-                </span>
+              <div className="flex-1">
+                <div className="flex items-center justify-between mb-1">
+                  <h3 className={cn("text-base font-black uppercase tracking-tight", isUnlocked ? "text-white" : "text-textMuted")}>
+                    {item.name}
+                  </h3>
+                  <span className={cn("text-[9px] font-black px-2 py-0.5 rounded-full border uppercase tracking-widest", getRarityBadge(item.rarity))}>
+                    {item.rarity}
+                  </span>
+                </div>
+
+                <p className="text-xs text-textMuted font-medium mb-3">{item.description}</p>
+
+                <div className="flex items-center gap-1.5 text-[10px] font-bold tracking-widest uppercase">
+                  {isUnlocked ? (
+                    <span className="text-emerald-400 flex items-center gap-1">
+                      <CheckCircle className="w-3.5 h-3.5" /> UNLOCKED
+                    </span>
+                  ) : (
+                    <span className="text-textMuted flex items-center gap-1">
+                      <Lock className="w-3.5 h-3.5" /> IN PROGRESS
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           );

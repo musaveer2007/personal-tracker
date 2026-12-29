@@ -28,27 +28,33 @@ export const AuthPage = () => {
       // On success, onAuthStateChange in auth store will redirect or update state.
       navigate('/');
     } catch (err: any) {
-      setError(err.message || 'Authentication failed');
+      let message = err?.message || 'Authentication failed';
+      if (message.includes('<!doctype') || message.includes('is not valid JSON') || message.includes('Failed to fetch')) {
+        message = 'Cannot connect to Supabase backend. Your Supabase project is likely paused due to inactivity (free tier) or the database URL is unreachable. Please restore the project in your Supabase dashboard or use Demo Mode below.';
+      }
+      setError(message);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
+    <div className="min-h-screen flex flex-col items-center justify-center p-4">
       <div className="text-center mb-8">
-        <Activity className="w-12 h-12 text-primary mx-auto mb-4" />
-        <h1 className="text-3xl md:text-4xl font-black tracking-widest text-textMain uppercase">
-          WINTER ARC
+        <div className="w-14 h-14 rounded-2xl apple-glass flex items-center justify-center mx-auto mb-4">
+          <Activity className="w-7 h-7 text-amber-400" />
+        </div>
+        <h1 className="text-3xl md:text-4xl font-black tracking-widest text-white uppercase">
+          PERSONAL TRACKER
         </h1>
-        <p className="text-xs font-bold tracking-widest text-textMuted uppercase mt-2">
+        <p className="text-xs font-bold tracking-widest text-slate-400 uppercase mt-2">
           {isLogin ? 'Welcome Back' : 'Create Your Identity'}
         </p>
       </div>
 
-      <div className="w-full max-w-md bg-surface border border-border p-8 rounded-2xl shadow-xl">
+      <div className="w-full max-w-md apple-glass-elevated p-8 rounded-3xl">
         {error && (
-          <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-lg flex items-start text-red-500 text-sm">
+          <div className="mb-6 p-4 bg-rose-500/15 border border-rose-400/25 rounded-2xl flex items-start text-rose-300 text-sm backdrop-blur-md">
             <AlertCircle className="w-5 h-5 mr-3 flex-shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
@@ -56,35 +62,35 @@ export const AuthPage = () => {
 
         <form onSubmit={handleAuth} className="space-y-5">
           <div>
-            <label className="block text-xs font-bold text-textMuted uppercase tracking-wider mb-2">
+            <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
               Email Address
             </label>
             <div className="relative">
-              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-textMuted" />
+              <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
               <input 
                 type="email" 
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="w-full bg-background border border-border rounded-lg py-3 pl-10 pr-4 text-textMain focus:outline-none focus:border-primary transition-colors"
+                className="w-full apple-input py-3 pl-11 pr-4"
                 placeholder="you@example.com"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-textMuted uppercase tracking-wider mb-2">
+            <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">
               Password
             </label>
             <div className="relative">
-              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-textMuted" />
+              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
               <input 
                 type="password" 
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 minLength={6}
-                className="w-full bg-background border border-border rounded-lg py-3 pl-10 pr-4 text-textMain focus:outline-none focus:border-primary transition-colors"
+                className="w-full apple-input py-3 pl-11 pr-4"
                 placeholder="••••••••"
               />
             </div>
@@ -93,7 +99,7 @@ export const AuthPage = () => {
           <button 
             type="submit" 
             disabled={loading}
-            className="w-full bg-primary text-black font-bold uppercase tracking-wider py-3 rounded-lg hover:bg-primary/90 transition-colors flex items-center justify-center disabled:opacity-50"
+            className="w-full btn-primary uppercase tracking-wider py-3 flex items-center justify-center disabled:opacity-50"
           >
             {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : (isLogin ? 'Sign In' : 'Create Account')}
           </button>
@@ -101,11 +107,25 @@ export const AuthPage = () => {
 
         <div className="mt-6 text-center">
           <button 
+            type="button"
             onClick={() => setIsLogin(!isLogin)}
-            className="text-xs font-bold text-textMuted uppercase tracking-wider hover:text-primary transition-colors"
+            className="text-xs font-bold text-slate-400 uppercase tracking-wider hover:text-amber-400 transition-colors"
           >
             {isLogin ? "Don't have an account? Sign up" : "Already have an account? Sign in"}
           </button>
+        </div>
+
+        <div className="mt-6 pt-6 border-t border-white/[0.1] text-center">
+          <p className="text-xs text-slate-400 uppercase tracking-wider mb-3">Or continue without signing in:</p>
+          <div className="flex gap-2">
+            <button 
+              type="button"
+              onClick={() => navigate('/profile/musaveer/today')}
+              className="flex-1 btn-secondary text-xs font-bold uppercase tracking-wider py-3"
+            >
+              Continue as Musaveer
+            </button>
+          </div>
         </div>
       </div>
     </div>

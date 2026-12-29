@@ -4,6 +4,7 @@ import { awardGrit, GRIT_REWARDS } from './grit';
 import type { GritEventType } from './grit';
 import { evaluateAchievements } from './achievements';
 import { processStreakMilestones } from './streaks';
+import { EngagementEngine } from './notifications';
 
 export type EventType = 
   | 'WORKOUT_COMPLETED'
@@ -90,10 +91,12 @@ class EventDispatcher {
     // 5. Trigger Achievements
     await evaluateAchievements(fullEvent.profileId, fullEvent.eventType);
 
-    // 6. Trigger Streak Processing if Day Complete
     if (fullEvent.eventType === 'DAY_COMPLETE') {
       await processStreakMilestones(fullEvent.profileId, fullEvent.date);
     }
+
+    // 7. Route to Engagement Engine for Notification evaluation
+    await EngagementEngine.processEvent(fullEvent);
   }
 
   getEvents() {

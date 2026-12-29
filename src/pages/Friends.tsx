@@ -15,11 +15,6 @@ export const Friends = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    if (activeTab === 'friends') loadFriends();
-    if (activeTab === 'requests') loadRequests();
-  }, [activeTab]);
-
   const loadFriends = async () => {
     setLoading(true);
     try {
@@ -41,6 +36,11 @@ export const Friends = () => {
     }
     setLoading(false);
   };
+
+  useEffect(() => {
+    if (activeTab === 'friends') loadFriends();
+    if (activeTab === 'requests') loadRequests();
+  }, [activeTab]);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -214,8 +214,8 @@ export const Friends = () => {
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                placeholder="SEARCH BY USERNAME..."
-                className="w-full bg-surface border border-border rounded-xl py-4 pl-12 pr-4 text-white font-bold tracking-widest placeholder:text-textMuted focus:border-primary focus:outline-none uppercase text-sm"
+                placeholder="Search by username..."
+                className="w-full bg-surface border border-border rounded-xl py-4 pl-12 pr-4 text-white font-bold tracking-widest placeholder:text-textMuted focus:border-primary focus:outline-none text-sm"
               />
               <button type="submit" className="hidden">Search</button>
             </div>

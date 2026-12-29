@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAppStore } from '../data/store';
 import { getWeekNumber } from '../lib/dateUtils';
+import { getMeasurementThumbnail } from '../lib/thumbnails';
 import { Save, ChevronDown } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
@@ -93,11 +94,11 @@ export const Body = () => {
               }}
               className="appearance-none bg-transparent text-textMuted font-medium tracking-wider text-sm uppercase outline-none cursor-pointer pr-6"
             >
-              {Array.from({ length: 15 }, (_, i) => i + 1).filter(w => w <= maxWeek).map(w => (
-                <option key={w} value={w} className="bg-surface text-white">WEEK {w}</option>
+              {Array.from({ length: maxWeek }, (_, i) => i + 1).map(w => (
+                <option key={w} value={w} className="bg-slate-900 text-white">WEEK {w}</option>
               ))}
             </select>
-            <ChevronDown className="w-4 h-4 text-textMuted absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-4 h-4 text-slate-400 absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
         </div>
         {isDirty && (
@@ -112,21 +113,21 @@ export const Body = () => {
         
         {/* Weight Overview & Chart */}
         <div className="card space-y-6">
-          <h2 className="text-sm font-bold tracking-widest text-textMuted uppercase">WEIGHT TREND</h2>
+          <h2 className="text-xs font-bold tracking-[0.2em] text-slate-400 uppercase">WEIGHT TREND</h2>
           
-          <div className="flex justify-between mb-4">
-            <div>
-              <p className="text-xs font-bold text-textMuted tracking-widest uppercase mb-1">Current</p>
-              <p className="text-3xl font-black text-white">{currentWeight} <span className="text-sm">kg</span></p>
+          <div className="grid grid-cols-3 gap-3 mb-4">
+            <div className="apple-glass-tile p-3 rounded-2xl">
+              <p className="text-[10px] font-bold text-slate-400 tracking-widest uppercase mb-1">Current</p>
+              <p className="text-2xl font-black text-white">{currentWeight} <span className="text-xs font-bold text-slate-400">kg</span></p>
             </div>
-            <div>
-              <p className="text-xs font-bold text-textMuted tracking-widest uppercase mb-1">Starting</p>
-              <p className="text-xl font-bold text-white">{settings.startingWeight} <span className="text-sm">kg</span></p>
+            <div className="apple-glass-tile p-3 rounded-2xl">
+              <p className="text-[10px] font-bold text-slate-400 tracking-widest uppercase mb-1">Starting</p>
+              <p className="text-xl font-bold text-white">{settings.startingWeight} <span className="text-xs font-bold text-slate-400">kg</span></p>
             </div>
-            <div>
-              <p className="text-xs font-bold text-textMuted tracking-widest uppercase mb-1">Change</p>
-              <p className={`text-xl font-bold ${change > 0 ? 'text-red-500' : change < 0 ? 'text-success' : 'text-white'}`}>
-                {change > 0 ? '+' : ''}{change.toFixed(1)} <span className="text-sm">kg</span>
+            <div className="apple-glass-tile p-3 rounded-2xl">
+              <p className="text-[10px] font-bold text-slate-400 tracking-widest uppercase mb-1">Change</p>
+              <p className={`text-xl font-bold ${change > 0 ? 'text-rose-400' : change < 0 ? 'text-emerald-400' : 'text-white'}`}>
+                {change > 0 ? '+' : ''}{change.toFixed(1)} <span className="text-xs">kg</span>
               </p>
             </div>
           </div>
@@ -137,23 +138,23 @@ export const Body = () => {
                 <LineChart data={sortedMeasurements}>
                   <XAxis 
                     dataKey="date" 
-                    stroke="#a3a3a3" 
+                    stroke="#94a3b8" 
                     fontSize={10} 
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis 
                     domain={['dataMin - 2', 'dataMax + 2']} 
-                    stroke="#a3a3a3" 
+                    stroke="#94a3b8" 
                     fontSize={10}
                     axisLine={false}
                     tickLine={false}
                     orientation="right"
                   />
                   <Tooltip 
-                    contentStyle={{ backgroundColor: '#171717', border: '1px solid #262626', borderRadius: '0.5rem' }}
-                    itemStyle={{ color: '#f59e0b', fontWeight: 'bold' }}
-                    labelStyle={{ color: '#a3a3a3', marginBottom: '0.25rem' }}
+                    contentStyle={{ backgroundColor: 'rgba(12, 17, 32, 0.85)', backdropFilter: 'blur(16px)', border: '1px solid rgba(255,255,255,0.14)', borderRadius: '1rem' }}
+                    itemStyle={{ color: '#fbbf24', fontWeight: 'bold' }}
+                    labelStyle={{ color: '#94a3b8', marginBottom: '0.25rem' }}
                   />
                   <Line 
                     type="monotone" 
@@ -166,85 +167,115 @@ export const Body = () => {
                 </LineChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-full flex items-center justify-center border border-dashed border-border rounded-xl">
-                <p className="text-sm text-textMuted uppercase font-bold tracking-widest text-center">MORE DATA NEEDED FOR CHART<br/>(Track 2+ Weeks)</p>
+              <div className="h-full flex items-center justify-center apple-glass-tile border-dashed border-white/[0.15] rounded-2xl">
+                <p className="text-sm text-slate-400 uppercase font-bold tracking-widest text-center">MORE DATA NEEDED FOR CHART<br/>(Track 2+ Weeks)</p>
               </div>
             )}
           </div>
           
           {change > -0.5 && change < 0.5 && sortedMeasurements.length > 3 && (
-            <div className="bg-primary/10 border border-primary/20 p-4 rounded-lg">
-              <h3 className="text-xs font-bold text-primary tracking-widest uppercase mb-1">SMART INSIGHT</h3>
-              <p className="text-sm text-textMain font-medium">Your average weight has remained stable over the last few weeks. Consider reviewing your calorie intake if you are trying to change weight.</p>
+            <div className="bg-amber-500/15 border border-amber-400/25 backdrop-blur-xl p-4 rounded-2xl">
+              <h3 className="text-xs font-bold text-amber-400 tracking-widest uppercase mb-1">SMART INSIGHT</h3>
+              <p className="text-sm text-white/90 font-medium">Your average weight has remained stable over the last few weeks. Consider reviewing your calorie intake if you are trying to change weight.</p>
             </div>
           )}
         </div>
 
         {/* Measurements Entry */}
         <div className="card space-y-6">
-          <h2 className="text-sm font-bold tracking-widest text-textMuted uppercase">{weekId} MEASUREMENTS (cm)</h2>
+          <h2 className="text-xs font-bold tracking-[0.2em] text-slate-400 uppercase">{weekId} MEASUREMENTS (cm)</h2>
           
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <label className="text-sm font-bold text-white uppercase tracking-widest">Weight (kg)</label>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between apple-glass-tile rounded-2xl px-4 py-2.5">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-xl bg-amber-400/10 border border-amber-400/20 flex items-center justify-center flex-shrink-0">
+                  <img src={getMeasurementThumbnail('weight')} alt="" className="w-5 h-5 object-contain" />
+                </div>
+                <label className="text-xs font-bold text-white uppercase tracking-widest">Weight (kg)</label>
+              </div>
               <input 
                 type="number" step="0.1"
                 value={localM.weight || ''}
                 onChange={e => handleChange('weight', Number(e.target.value))}
-                className="w-24 bg-surfaceHighlight border border-border rounded-md p-2 text-right focus:outline-none focus:border-primary font-bold text-white"
+                className="w-24 apple-input p-2 text-right font-bold"
               />
             </div>
-            <div className="flex items-center justify-between">
-              <label className="text-sm font-bold text-white uppercase tracking-widest">Chest</label>
+            <div className="flex items-center justify-between apple-glass-tile rounded-2xl px-4 py-2.5">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-xl bg-white/[0.06] border border-white/[0.1] flex items-center justify-center flex-shrink-0">
+                  <img src={getMeasurementThumbnail('chest')} alt="" className="w-5 h-5 object-contain" />
+                </div>
+                <label className="text-xs font-bold text-white uppercase tracking-widest">Chest</label>
+              </div>
               <input 
                 type="number" step="0.1"
                 value={localM.chest || ''}
                 onChange={e => handleChange('chest', Number(e.target.value))}
-                className="w-24 bg-surfaceHighlight border border-border rounded-md p-2 text-right focus:outline-none focus:border-primary font-bold text-white"
+                className="w-24 apple-input p-2 text-right font-bold"
               />
             </div>
-            <div className="flex items-center justify-between">
-              <label className="text-sm font-bold text-white uppercase tracking-widest">Waist</label>
+            <div className="flex items-center justify-between apple-glass-tile rounded-2xl px-4 py-2.5">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-xl bg-white/[0.06] border border-white/[0.1] flex items-center justify-center flex-shrink-0">
+                  <img src={getMeasurementThumbnail('waist')} alt="" className="w-5 h-5 object-contain" />
+                </div>
+                <label className="text-xs font-bold text-white uppercase tracking-widest">Waist</label>
+              </div>
               <input 
                 type="number" step="0.1"
                 value={localM.waist || ''}
                 onChange={e => handleChange('waist', Number(e.target.value))}
-                className="w-24 bg-surfaceHighlight border border-border rounded-md p-2 text-right focus:outline-none focus:border-primary font-bold text-white"
+                className="w-24 apple-input p-2 text-right font-bold"
               />
             </div>
-            <div className="flex items-center justify-between">
-              <label className="text-sm font-bold text-white uppercase tracking-widest">Shoulders</label>
+            <div className="flex items-center justify-between apple-glass-tile rounded-2xl px-4 py-2.5">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-xl bg-white/[0.06] border border-white/[0.1] flex items-center justify-center flex-shrink-0">
+                  <img src={getMeasurementThumbnail('shoulders')} alt="" className="w-5 h-5 object-contain" />
+                </div>
+                <label className="text-xs font-bold text-white uppercase tracking-widest">Shoulders</label>
+              </div>
               <input 
                 type="number" step="0.1"
                 value={localM.shoulders || ''}
                 onChange={e => handleChange('shoulders', Number(e.target.value))}
-                className="w-24 bg-surfaceHighlight border border-border rounded-md p-2 text-right focus:outline-none focus:border-primary font-bold text-white"
+                className="w-24 apple-input p-2 text-right font-bold"
               />
             </div>
-            <div className="flex items-center justify-between">
-              <label className="text-sm font-bold text-white uppercase tracking-widest">Arms</label>
+            <div className="flex items-center justify-between apple-glass-tile rounded-2xl px-4 py-2.5">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-xl bg-white/[0.06] border border-white/[0.1] flex items-center justify-center flex-shrink-0">
+                  <img src={getMeasurementThumbnail('arms')} alt="" className="w-5 h-5 object-contain" />
+                </div>
+                <label className="text-xs font-bold text-white uppercase tracking-widest">Arms</label>
+              </div>
               <div className="flex space-x-2">
                 <input 
                   type="number" step="0.1" placeholder="L"
                   value={localM.leftArm || ''}
                   onChange={e => handleChange('leftArm', Number(e.target.value))}
-                  className="w-16 bg-surfaceHighlight border border-border rounded-md p-2 text-right focus:outline-none focus:border-primary font-bold text-white"
+                  className="w-16 apple-input p-2 text-right font-bold"
                 />
                 <input 
                   type="number" step="0.1" placeholder="R"
                   value={localM.rightArm || ''}
                   onChange={e => handleChange('rightArm', Number(e.target.value))}
-                  className="w-16 bg-surfaceHighlight border border-border rounded-md p-2 text-right focus:outline-none focus:border-primary font-bold text-white"
+                  className="w-16 apple-input p-2 text-right font-bold"
                 />
               </div>
             </div>
-            <div className="flex items-center justify-between">
-              <label className="text-sm font-bold text-white uppercase tracking-widest">Thighs</label>
+            <div className="flex items-center justify-between apple-glass-tile rounded-2xl px-4 py-2.5">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-xl bg-white/[0.06] border border-white/[0.1] flex items-center justify-center flex-shrink-0">
+                  <img src={getMeasurementThumbnail('thighs')} alt="" className="w-5 h-5 object-contain" />
+                </div>
+                <label className="text-xs font-bold text-white uppercase tracking-widest">Thighs</label>
+              </div>
               <input 
                 type="number" step="0.1"
                 value={localM.thigh || ''}
                 onChange={e => handleChange('thigh', Number(e.target.value))}
-                className="w-24 bg-surfaceHighlight border border-border rounded-md p-2 text-right focus:outline-none focus:border-primary font-bold text-white"
+                className="w-24 apple-input p-2 text-right font-bold"
               />
             </div>
           </div>

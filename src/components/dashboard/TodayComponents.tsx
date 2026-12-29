@@ -1,11 +1,15 @@
 import { useAppStore } from '../../data/store';
 import { getTodayStr, calculateDayStatus } from '../../lib/dateUtils';
+import { getTaskThumbnail } from '../../lib/thumbnails';
 import { cn } from '../../lib/utils';
 import { Check, Circle, X, Trophy, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { leaderboardService } from '../../lib/leaderboard';
 import type { LeaderboardEntry } from '../../lib/leaderboard';
+import { NotificationService } from '../../lib/notifications';
+import { EntitlementService } from '../../lib/entitlements';
+import { Sparkles } from 'lucide-react';
 
 export const TodayScore = () => {
   const { tasks, taskCompletions } = useAppStore();
@@ -13,28 +17,42 @@ export const TodayScore = () => {
 
   const { status, completedCount, totalCount } = calculateDayStatus(today, tasks, taskCompletions);
 
+  const pct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+
   return (
-    <div className="card mb-6 flex items-center justify-between animate-slide-up" style={{ animationDelay: '0.1s' }}>
-      <div>
-        <h3 className="text-sm font-bold tracking-widest text-textMuted uppercase mb-1">Today's Status</h3>
-        <div className="flex items-baseline space-x-4 mb-2">
-          <span className={cn(
-            "text-4xl font-black uppercase tracking-tight",
-            status === 'completed' ? "text-success" : status === 'failed' ? "text-red-500" : "text-white"
-          )}>
-            {status === 'completed' ? 'COMPLETE' : status === 'failed' ? 'MISSED' : 'ACTIVE'}
-          </span>
+    <div className="card mb-6 animate-slide-up" style={{ animationDelay: '0.1s' }}>
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="text-xs font-bold tracking-[0.2em] text-slate-400 uppercase mb-1.5">Today's Status</h3>
+          <div className="flex items-baseline space-x-4 mb-2">
+            <span className={cn(
+              "text-4xl font-black uppercase tracking-tight",
+              status === 'completed' ? "text-emerald-400" : status === 'failed' ? "text-rose-400" : "text-white"
+            )}>
+              {status === 'completed' ? 'COMPLETE' : status === 'failed' ? 'MISSED' : 'ACTIVE'}
+            </span>
+          </div>
+          <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider tabular-nums">
+            Tasks Completed: {completedCount} / {totalCount}
+          </div>
         </div>
-        <div className="text-sm font-medium text-textMuted uppercase tracking-wider">
-          Tasks Completed: {completedCount} / {totalCount}
+        
+        {/* Visual icon for status */}
+        <div className="flex items-center justify-center w-16 h-16 rounded-2xl apple-glass-tile">
+          {status === 'completed' && <Check className="w-8 h-8 text-emerald-400" strokeWidth={3} />}
+          {status === 'failed' && <X className="w-8 h-8 text-rose-400" strokeWidth={3} />}
+          {status === 'pending' && <Circle className="w-8 h-8 text-amber-400 animate-pulse" strokeWidth={3} />}
         </div>
       </div>
-      
-      {/* Visual icon for status */}
-      <div className="flex items-center justify-center w-16 h-16 rounded-full bg-surfaceHighlight border border-border">
-        {status === 'completed' && <Check className="w-8 h-8 text-success" strokeWidth={3} />}
-        {status === 'failed' && <X className="w-8 h-8 text-red-500" strokeWidth={3} />}
-        {status === 'pending' && <Circle className="w-8 h-8 text-primary animate-pulse" strokeWidth={3} />}
+
+      <div className="h-2 w-full bg-white/[0.06] rounded-full overflow-hidden mt-5 border border-white/[0.06]">
+        <div
+          className={cn(
+            "h-full rounded-full transition-all duration-700",
+            status === 'completed' ? "bg-gradient-to-r from-emerald-400 to-teal-400" : "bg-gradient-to-r from-amber-300 to-amber-500"
+          )}
+          style={{ width: `${pct}%` }}
+        />
       </div>
     </div>
   );
@@ -59,14 +77,20 @@ export const TodayChecklist = () => {
 
   return (
     <div className="animate-slide-up" style={{ animationDelay: '0.2s' }}>
-      <h2 className="text-lg font-bold tracking-widest mb-4">TODAY</h2>
+      <h2 className="text-xs font-bold tracking-[0.2em] text-slate-300/80 mb-4 uppercase">TODAY'S CHECKLIST</h2>
       <div className="space-y-6">
         {categories.map(category => {
           const categoryTasks = todayTasks.filter(t => t.category === category);
+          const catCompleted = categoryTasks.filter(t => isTaskCompleted(t.id)).length;
           
           return (
-            <div key={category}>
-              <h3 className="text-xs font-bold tracking-widest text-textMuted mb-3 uppercase">{category}</h3>
+            <div key={category} className="card p-5 space-y-3">
+              <div className="flex items-center justify-between px-1 mb-1">
+                <h3 className="text-[11px] font-bold tracking-[0.22em] text-slate-300 uppercase">{category}</h3>
+                <span className="text-[11px] font-bold text-amber-400/90 tabular-nums bg-white/[0.06] border border-white/[0.1] px-2.5 py-0.5 rounded-full">
+                  {catCompleted} / {categoryTasks.length}
+                </span>
+              </div>
               <div className="space-y-2">
                 {categoryTasks.map(task => {
                   const completed = isTaskCompleted(task.id);
@@ -76,26 +100,35 @@ export const TodayChecklist = () => {
                       key={task.id}
                       onClick={() => toggleTaskCompletion(task.id, today)}
                       className={cn(
-                        "flex items-center p-3 rounded-lg border transition-all cursor-pointer group",
+                        "flex items-center p-3.5 rounded-2xl border transition-all duration-200 cursor-pointer group active:scale-[0.99]",
                         completed 
-                          ? "bg-surfaceHighlight/50 border-transparent" 
-                          : "bg-surface border-border hover:border-primary/50"
+                          ? "bg-white/[0.025] border-white/[0.05] opacity-65" 
+                          : "bg-white/[0.05] border-white/[0.1] hover:bg-white/[0.09] hover:border-white/[0.2] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
                       )}
                     >
-                      <button className="mr-4 flex-shrink-0 focus:outline-none">
+                      <button className="mr-3.5 flex-shrink-0 focus:outline-none">
                         {completed ? (
-                          <div className="w-6 h-6 rounded-full bg-primary text-black flex items-center justify-center checkbox-animate">
+                          <div className="w-6 h-6 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 text-black flex items-center justify-center checkbox-animate shadow-[0_0_14px_rgba(245,158,11,0.45)]">
                             <Check className="w-4 h-4" strokeWidth={3} />
                           </div>
                         ) : (
-                          <Circle className="w-6 h-6 text-textMuted group-hover:text-primary transition-colors" />
+                          <Circle className="w-6 h-6 text-slate-400 group-hover:text-amber-400 transition-colors" />
                         )}
                       </button>
                       
-                      <div className="flex-1">
+                      <div className="w-9 h-9 rounded-xl bg-white/[0.06] border border-white/[0.1] flex items-center justify-center mr-3 flex-shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
+                        <img
+                          src={getTaskThumbnail(task.name, task.category)}
+                          alt=""
+                          loading="lazy"
+                          className="w-6 h-6 object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.35)] transition-transform duration-200 group-hover:scale-110"
+                        />
+                      </div>
+
+                      <div className="flex-1 min-w-0">
                         <span className={cn(
-                          "font-medium transition-colors",
-                          completed ? "text-textMuted line-through" : "text-textMain"
+                          "font-medium transition-colors text-sm md:text-base",
+                          completed ? "text-slate-400 line-through" : "text-white"
                         )}>
                           {task.name}
                         </span>
@@ -158,10 +191,56 @@ export const TodayCompetitionCard = () => {
           )}
         </div>
         
-        <Link to="/leaderboards" className="w-10 h-10 rounded-full bg-surfaceHighlight flex items-center justify-center text-textMuted hover:text-white transition-colors">
+        <Link to={`/profile/${currentProfileId || 'musaveer'}/leaderboards`} className="w-10 h-10 rounded-full bg-surfaceHighlight flex items-center justify-center text-textMuted hover:text-white transition-colors">
           <ChevronRight className="w-5 h-5" />
         </Link>
       </div>
+    </div>
+  );
+};
+
+export const DailyBriefing = () => {
+  const currentProfileId = useAppStore(state => state.currentProfileId);
+  
+  if (!currentProfileId) return null;
+
+  const prefs = NotificationService.getPreferences(currentProfileId);
+  const hasAIBriefing = EntitlementService.hasEntitlement(currentProfileId, 'AI_DAILY_BRIEFING');
+  
+  if (!hasAIBriefing || !prefs.ai.inapp) return null;
+
+  return (
+    <div className="card bg-gradient-to-br from-purple-900/40 to-blue-900/40 border-purple-500/30 mb-8 animate-slide-up relative overflow-hidden">
+      <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
+        <Sparkles className="w-24 h-24 text-purple-400" />
+      </div>
+      <div className="flex items-center gap-2 mb-3">
+        <div className="bg-purple-500/20 p-2 rounded-lg border border-purple-500/30">
+          <Sparkles className="w-4 h-4 text-purple-400" />
+        </div>
+        <h3 className="text-xs font-bold tracking-widest text-purple-300 uppercase">ARC Daily Briefing</h3>
+      </div>
+      
+      <p className="text-white font-medium text-lg mb-2">Good morning.</p>
+      <p className="text-purple-200/80 text-sm leading-relaxed mb-4">
+        Your biggest priority today is completing your planned workout while protecting recovery. You're on track to hit your weekly goal if you finish your protein targets today.
+      </p>
+      
+      {prefs.personalization.motivationStyle === 'DIRECT' && (
+        <p className="text-xs font-black text-white uppercase tracking-widest bg-black/30 inline-block px-3 py-1.5 rounded-lg border border-white/10">
+          Get it done.
+        </p>
+      )}
+      {prefs.personalization.motivationStyle === 'ENERGETIC' && (
+        <p className="text-xs font-black text-white uppercase tracking-widest bg-black/30 inline-block px-3 py-1.5 rounded-lg border border-white/10">
+          Let's crush it today! 🔥
+        </p>
+      )}
+      {prefs.personalization.motivationStyle === 'CALM' && (
+        <p className="text-xs font-black text-white uppercase tracking-widest bg-black/30 inline-block px-3 py-1.5 rounded-lg border border-white/10">
+          Stay focused and steady.
+        </p>
+      )}
     </div>
   );
 };

@@ -16,7 +16,7 @@ export const processStreakMilestones = async (profileId: string, localDate: stri
   const currentStreak = calculateStreak(profile.tasks, profile.taskCompletions);
   
   // Persist to streak history in background
-  if (profileId !== 'demo' && profileId !== 'dhavanesh' && profileId !== 'sumith') {
+  if (profileId !== 'demo') {
     supabase.from('streak_history').upsert({
       profile_id: profileId,
       current_streak: currentStreak,
